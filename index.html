@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis videojuegos</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #14161b; color: #e8e8ea; font: 15px system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0; }
+  [hidden] { display: none !important; }
+  input, select, button { font: inherit; color: inherit; background: #1f222a; border: 1px solid #363b47; border-radius: 6px; padding: 8px 10px; }
+  button { cursor: pointer; }
+  button.principal { background: #2f6f4f; border-color: #3d8c65; }
+  #login { max-width: 320px; margin: 60px auto; display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+  #filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  #buscar { flex: 1 1 220px; }
+  #resumen, .aviso { color: #9da3b0; margin: 8px 0; }
+  .error { color: #ff8a80; }
+  .tabla { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #2a2e38; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr:focus { background: #1f222a; }
+  .botones { display: flex; gap: 8px; flex-wrap: wrap; }
+  dialog { width: min(440px, 94vw); background: #1a1d23; color: inherit; border: 1px solid #363b47; border-radius: 10px; }
+  dialog::backdrop { background: rgb(0 0 0 / .6); }
+  #ficha label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; color: #9da3b0; }
+  .par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .par > * { min-width: 0; }
+  #borrar { background: #7a2e2e; border-color: #9c3c3c; margin-right: auto; }
+  th { cursor: pointer; user-select: none; white-space: nowrap; color: #9da3b0; }
+</style>
+</head>
+<body>
+<main>
+  <form id="login" hidden>
+    <h1>Mis videojuegos</h1>
+    <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="clave" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+    <button class="principal">Entrar</button>
+    <div id="errorLogin" class="error"></div>
+  </form>
+
+  <section id="app" hidden>
+    <header>
+      <h1>Mis videojuegos</h1>
+      <div class="botones">
+        <button id="nuevo" class="principal">+ Añadir</button>
+        <button id="exportar">Exportar CSV</button>
+        <button id="salir">Salir</button>
+      </div>
+    </header>
+    <div id="filtros">
+      <input id="buscar" type="search" placeholder="Buscar título...">
+      <select id="fPlataforma"></select>
+      <select id="fGenero"></select>
+      <select id="fAnio"></select>
+      <select id="fServicio"></select>
+      <button id="limpiar">Limpiar</button>
+    </div>
+    <div id="resumen"></div>
+    <div class="tabla">
+      <table>
+        <thead><tr>
+          <th data-col="titulo">Título</th>
+          <th data-col="plataforma">Plataforma</th>
+          <th data-col="genero">Género</th>
+          <th data-col="jugado">Jugado</th>
+          <th data-col="lanzamiento">Lanzamiento</th>
+          <th data-col="servicio">Servicio</th>
+          <th data-col="terminado">Terminado</th>
+          <th data-col="nota">Nota</th>
+        </tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+    </div>
+  </section>
+  <dialog id="dialogo">
+    <form id="ficha">
+      <h2 id="tituloFicha"></h2>
+      <label>Título <input id="eTitulo" list="listaTitulos" required autocomplete="off"></label>
+      <div class="par">
+        <label>Género <select id="eGenero" required></select></label>
+        <label>Año de lanzamiento <input id="eLanzamiento" type="number" min="1950" max="2100"></label>
+        <label>Plataforma <select id="ePlataforma" required></select></label>
+        <label>Año en que lo jugaste <input id="eJugado" type="number" min="1970" max="2100" required></label>
+        <label>Servicio <input id="eServicio" list="listaServicios" placeholder="Game Pass..."></label>
+        <label>Terminado <select id="eTerminado">
+          <option value="">—</option><option value="true">Sí</option><option value="false">No</option>
+        </select></label>
+        <label>Nota (0-10) <input id="eNota" type="number" min="0" max="10"></label>
+      </div>
+      <div id="errorFicha" class="error"></div>
+      <div class="botones" style="justify-content: flex-end; margin-top: 10px">
+        <button type="button" id="borrar">Borrar</button>
+        <button type="button" id="cancelar">Cancelar</button>
+        <button id="guardar" class="principal">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+  <datalist id="listaTitulos"></datalist>
+  <datalist id="listaServicios"></datalist>
+  <div id="estado" class="aviso">Cargando...</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://kggnpyujvhmiexletvfp.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_UHqsApnSNWelL_Dv4--vAg_B2MzfrMM';
+
+const $ = id => document.getElementById(id);
+const FILTROS = [
+  ['fPlataforma', 'plataforma', 'Todas las plataformas'],
+  ['fGenero', 'genero', 'Todos los géneros'],
+  ['fAnio', 'jugado', 'Todos los años jugados'],
+  ['fServicio', 'servicio', 'Todos los servicios']
+];
+let db, datos = [], juegos = [], editando = null, orden = { col: 'titulo', asc: true };
+
+const normalizar = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function mostrar(vista, mensaje = '') {
+  $('login').hidden = vista !== 'login';
+  $('app').hidden = vista !== 'app';
+  $('estado').textContent = mensaje;
+}
+
+// Supabase devuelve como mucho 1000 filas por consulta
+async function leerTodo(tabla, columnas) {
+  const todo = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await db.from(tabla).select(columnas).order('id').range(desde, desde + 999);
+    if (error) throw error;
+    todo.push(...data);
+    if (data.length < 1000) return todo;
+  }
+}
+
+async function cargar() {
+  mostrar($('app').hidden ? '' : 'app', 'Cargando juegos...');
+  try {
+    const [partidas, listaJuegos, generos, plataformas] = await Promise.all([
+      leerTodo('partidas', 'id, juego_id, plataforma_id, anio_jugado, servicio, terminado, nota'),
+      leerTodo('juegos', 'id, titulo, genero_id, anio_lanzamiento'),
+      leerTodo('generos', 'id, nombre'),
+      leerTodo('plataformas', 'id, nombre')
+    ]);
+    juegos = listaJuegos;
+    const porId = lista => new Map(lista.map(x => [x.id, x]));
+    const j = porId(juegos), g = porId(generos), p = porId(plataformas);
+    datos = partidas.map(x => {
+      const juego = j.get(x.juego_id);
+      return {
+        id: x.id, juegoId: x.juego_id, plataformaId: x.plataforma_id, generoId: juego.genero_id,
+        titulo: juego.titulo,
+        plataforma: p.get(x.plataforma_id).nombre,
+        genero: g.get(juego.genero_id).nombre,
+        jugado: x.anio_jugado,
+        lanzamiento: juego.anio_lanzamiento,
+        servicio: x.servicio,
+        terminado: x.terminado === null ? null : (x.terminado ? 'Sí' : 'No'),
+        nota: x.nota
+      };
+    });
+    const opciones = lista => [new Option('Elige...', ''),
+      ...[...lista].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => new Option(x.nombre, x.id))];
+    $('eGenero').replaceChildren(...opciones(generos));
+    $('ePlataforma').replaceChildren(...opciones(plataformas));
+    $('listaTitulos').replaceChildren(...juegos.map(x => new Option(x.titulo)));
+    $('listaServicios').replaceChildren(...[...new Set(['Game Pass', ...datos.map(d => d.servicio).filter(Boolean)])].map(v => new Option(v)));
+    rellenarFiltros();
+    mostrar('app', datos.length ? '' : 'No hay partidas todavía.');
+    pintar();
+  } catch (error) {
+    mostrar('app', 'Error al cargar: ' + error.message);
+  }
+}
+
+const buscarJuego = titulo => juegos.find(j => normalizar(j.titulo) === normalizar(titulo));
+const numero = id => $(id).value === '' ? null : Number($(id).value);
+
+function abrirFicha(d = null) {
+  editando = d;
+  $('ficha').reset();
+  $('errorFicha').textContent = '';
+  $('tituloFicha').textContent = d ? 'Editar partida' : 'Añadir juego';
+  $('borrar').hidden = !d;
+  if (d) {
+    const valores = {
+      eTitulo: d.titulo, eGenero: d.generoId, eLanzamiento: d.lanzamiento, ePlataforma: d.plataformaId,
+      eJugado: d.jugado, eServicio: d.servicio, eNota: d.nota,
+      eTerminado: d.terminado === null ? '' : String(d.terminado === 'Sí')
+    };
+    for (const [id, v] of Object.entries(valores)) $(id).value = v ?? '';
+  } else {
+    $('eJugado').value = new Date().getFullYear();
+  }
+  $('dialogo').showModal();
+}
+
+// Ejecuta una consulta y falla si Supabase devuelve error o no toca ninguna fila
+async function exigir(consulta) {
+  const { data, error } = await consulta.select();
+  if (error) throw error;
+  if (!data.length) throw new Error('No se ha modificado nada. Recarga la página.');
+  return data[0];
+}
+
+async function guardar() {
+  const titulo = $('eTitulo').value.trim();
+  if (!titulo) throw new Error('Escribe un título.');
+  const juego = { titulo, genero_id: numero('eGenero'), anio_lanzamiento: numero('eLanzamiento') };
+
+  let juegoId;
+  const existente = buscarJuego(titulo);
+  if (editando) {
+    if (existente && existente.id !== editando.juegoId) throw new Error('Ya hay otro juego con ese título.');
+    juegoId = editando.juegoId;
+    await exigir(db.from('juegos').update(juego).eq('id', juegoId));
+  } else if (existente) {
+    juegoId = existente.id;
+    juego.titulo = existente.titulo;
+    await exigir(db.from('juegos').update(juego).eq('id', juegoId));
+  } else {
+    const creado = await exigir(db.from('juegos').insert(juego));
+    juegoId = creado.id;
+    juegos.push(creado);
+  }
+
+  const partida = {
+    juego_id: juegoId,
+    plataforma_id: numero('ePlataforma'),
+    anio_jugado: numero('eJugado'),
+    servicio: $('eServicio').value.trim() || null,
+    terminado: $('eTerminado').value === '' ? null : $('eTerminado').value === 'true',
+    nota: numero('eNota')
+  };
+  await exigir(editando
+    ? db.from('partidas').update(partida).eq('id', editando.id)
+    : db.from('partidas').insert(partida));
+}
+
+async function borrar() {
+  await exigir(db.from('partidas').delete().eq('id', editando.id));
+  // Si era la única partida, se borra también el juego
+  const { data, error } = await db.from('partidas').select('id').eq('juego_id', editando.juegoId);
+  if (error) throw error;
+  if (!data.length) await exigir(db.from('juegos').delete().eq('id', editando.juegoId));
+}
+
+async function ejecutar(accion) {
+  $('errorFicha').textContent = '';
+  $('guardar').disabled = $('borrar').disabled = true;
+  try {
+    await accion();
+    $('dialogo').close();
+    await cargar();
+  } catch (error) {
+    $('errorFicha').textContent = error.message;
+  }
+  $('guardar').disabled = $('borrar').disabled = false;
+}
+
+// Copia de seguridad: todas las partidas (ignora los filtros), en formato para Excel en español
+function exportarCSV() {
+  if (!datos.length) { $('estado').textContent = 'No hay datos que exportar.'; return; }
+  const columnas = [
+    ['Título', 'titulo'], ['Plataforma', 'plataforma'], ['Género', 'genero'], ['Año jugado', 'jugado'],
+    ['Año lanzamiento', 'lanzamiento'], ['Servicio', 'servicio'], ['Terminado', 'terminado'], ['Nota', 'nota']
+  ];
+  const celda = v => {
+    const t = String(v ?? '');
+    return /[;"\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const filas = [...datos]
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es', { numeric: true }))
+    .map(d => columnas.map(([, campo]) => celda(d[campo])).join(';'));
+  const csv = '\uFEFF' + [columnas.map(([nombre]) => nombre).join(';'), ...filas].join('\r\n');
+
+  const hoy = new Date();
+  const fecha = [hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  enlace.download = `videojuegos_${fecha}.csv`;
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+}
+
+function rellenarFiltros() {
+  for (const [id, campo, texto] of FILTROS) {
+    const valores = [...new Set(datos.map(d => d[campo]).filter(v => v !== null))]
+      .sort((a, b) => campo === 'jugado' ? b - a : String(a).localeCompare(String(b), 'es'));
+    const elegido = $(id).value;
+    $(id).replaceChildren(new Option(texto, ''), ...valores.map(v => new Option(v, v)));
+    $(id).value = valores.map(String).includes(elegido) ? elegido : '';
+  }
+}
+
+function pintar() {
+  const texto = normalizar($('buscar').value.trim());
+  const lista = datos.filter(d =>
+    normalizar(d.titulo).includes(texto) &&
+    FILTROS.every(([id, campo]) => !$(id).value || String(d[campo]) === $(id).value));
+
+  const { col, asc } = orden;
+  lista.sort((a, b) => {
+    const x = a[col], y = b[col];
+    if (x === null || y === null) return (x === null) - (y === null);
+    const r = typeof x === 'number' ? x - y : x.localeCompare(y, 'es', { numeric: true });
+    return (asc ? r : -r) || a.titulo.localeCompare(b.titulo, 'es');
+  });
+
+  $('filas').replaceChildren(...lista.map(d => {
+    const tr = document.createElement('tr');
+    tr.tabIndex = 0;
+    tr.addEventListener('click', () => abrirFicha(d));
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirFicha(d); });
+    for (const campo of ['titulo', 'plataforma', 'genero', 'jugado', 'lanzamiento', 'servicio', 'terminado', 'nota']) {
+      tr.insertCell().textContent = d[campo] ?? '—';
+    }
+    return tr;
+  }));
+  const distintos = new Set(lista.map(d => d.juegoId)).size;
+  $('resumen').textContent = `${lista.length} partidas · ${distintos} juegos`;
+
+  document.querySelectorAll('th').forEach(th => {
+    th.textContent = th.textContent.replace(/ [▲▼]$/, '') + (th.dataset.col === col ? (asc ? ' ▲' : ' ▼') : '');
+  });
+}
+
+function iniciar() {
+  if (!window.supabase) { mostrar('', 'No se pudo cargar la librería de Supabase. Revisa la conexión.'); return; }
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  $('login').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('errorLogin').textContent = '';
+    const { error } = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('clave').value });
+    if (error) { $('errorLogin').textContent = 'No se pudo entrar: ' + error.message; return; }
+    $('clave').value = '';
+    cargar();
+  });
+  $('salir').addEventListener('click', async () => {
+    await db.auth.signOut();
+    datos = [];
+    $('filas').replaceChildren();
+    mostrar('login');
+  });
+  $('exportar').addEventListener('click', exportarCSV);
+  $('nuevo').addEventListener('click', () => abrirFicha());
+  $('cancelar').addEventListener('click', () => $('dialogo').close());
+  $('ficha').addEventListener('submit', e => { e.preventDefault(); ejecutar(guardar); });
+  $('borrar').addEventListener('click', () => {
+    if (confirm(`¿Borrar la partida de "${editando.titulo}"?`)) ejecutar(borrar);
+  });
+  // Al añadir un título que ya existe, rellena género y lanzamiento
+  $('eTitulo').addEventListener('change', () => {
+    const j = !editando && buscarJuego($('eTitulo').value.trim());
+    if (j) { $('eGenero').value = j.genero_id; $('eLanzamiento').value = j.anio_lanzamiento ?? ''; }
+  });
+  $('buscar').addEventListener('input', pintar);
+  FILTROS.forEach(([id]) => $(id).addEventListener('change', pintar));
+  $('limpiar').addEventListener('click', () => {
+    $('buscar').value = '';
+    FILTROS.forEach(([id]) => $(id).value = '');
+    pintar();
+  });
+  document.querySelectorAll('th').forEach(th => th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    orden = { col, asc: orden.col === col ? !orden.asc : true };
+    pintar();
+  }));
+
+  db.auth.getSession().then(({ data }) => data.session ? cargar() : mostrar('login'));
+}
+iniciar();
+</script>
+</body>
+</html>
