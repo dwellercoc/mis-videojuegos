@@ -38,6 +38,24 @@
   .barra span:last-child { text-align: right; color: #9da3b0; }
   .barra div { height: 12px; background: #4fa878; border-radius: 0 4px 4px 0; }
   th { cursor: pointer; user-select: none; white-space: nowrap; color: #9da3b0; }
+  #fOrden { display: none; }
+
+  /* Móvil: cada partida es una tarjeta */
+  @media (max-width: 700px) {
+    body { padding: 10px; }
+    header { flex-wrap: wrap; }
+    header .botones { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    #filtros > * { flex: 1 1 calc(50% - 4px); min-width: 0; }
+    #buscar { flex-basis: 100%; }
+    #fOrden { display: block; }
+    #tabla table, #tabla tbody { display: block; }
+    #tabla thead { display: none; }
+    #tabla tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 10px 12px; margin-bottom: 8px; background: #1a1d23; border: 1px solid #2a2e38; border-radius: 10px; }
+    #tabla td { padding: 0; border: 0; font-size: 14px; color: #9da3b0; }
+    #tabla td[data-campo="titulo"] { flex-basis: 100%; font-size: 16px; font-weight: 600; color: #e8e8ea; }
+    #tabla td.vacio { display: none; }
+    #tabla td[data-etiqueta]::before { content: attr(data-etiqueta) " "; }
+  }
 </style>
 </head>
 <body>
@@ -66,6 +84,14 @@
       <select id="fGenero"></select>
       <select id="fAnio"></select>
       <select id="fServicio"></select>
+      <select id="fOrden" aria-label="Ordenar">
+        <option value="titulo:asc">Título A-Z</option>
+        <option value="jugado:desc">Jugados recientes</option>
+        <option value="jugado:asc">Jugados antiguos</option>
+        <option value="lanzamiento:desc">Lanzamiento reciente</option>
+        <option value="plataforma:asc">Plataforma</option>
+        <option value="nota:desc">Mejor nota</option>
+      </select>
       <button id="limpiar">Limpiar</button>
     </div>
     <div id="resumen"></div>
@@ -362,7 +388,12 @@ function pintar() {
     tr.addEventListener('click', () => abrirFicha(d));
     tr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirFicha(d); });
     for (const campo of ['titulo', 'plataforma', 'genero', 'jugado', 'lanzamiento', 'servicio', 'terminado', 'nota']) {
-      tr.insertCell().textContent = d[campo] ?? '—';
+      const td = tr.insertCell();
+      td.textContent = d[campo] ?? '—';
+      td.dataset.campo = campo;
+      const etiqueta = { jugado: 'Jugado', lanzamiento: 'Salió', terminado: 'Terminado:', nota: 'Nota:' }[campo];
+      if (etiqueta) td.dataset.etiqueta = etiqueta;
+      if (d[campo] == null) td.className = 'vacio';
     }
     return tr;
   }));
@@ -392,6 +423,11 @@ function iniciar() {
     datos = [];
     $('filas').replaceChildren();
     mostrar('login');
+  });
+  $('fOrden').addEventListener('change', () => {
+    const [col, sentido] = $('fOrden').value.split(':');
+    orden = { col, asc: sentido === 'asc' };
+    pintar();
   });
   $('verStats').addEventListener('click', () => {
     const verStats = $('stats').hidden;
