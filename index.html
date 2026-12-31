@@ -117,6 +117,7 @@
         <button id="nuevo" class="principal">+ Añadir</button>
         <button id="verStats">Estadísticas</button>
         <button id="completar">Carátulas</button>
+        <button id="notas">Notas web</button>
         <button id="exportar">Exportar CSV</button>
         <button id="salir">Salir</button>
       </div>
@@ -133,7 +134,8 @@
         <option value="jugado:asc">Jugados antiguos</option>
         <option value="lanzamiento:desc">Lanzamiento reciente</option>
         <option value="plataforma:asc">Plataforma</option>
-        <option value="nota:desc">Mejor nota</option>
+        <option value="nota:desc">Mi mejor nota</option>
+        <option value="web:desc">Mejor nota web</option>
       </select>
       <button id="limpiar">Limpiar</button>
     </div>
@@ -149,7 +151,8 @@
           <th data-col="lanzamiento">Lanzamiento</th>
           <th data-col="servicio">Servicio</th>
           <th data-col="terminado">Terminado</th>
-          <th data-col="nota">Nota</th>
+          <th data-col="nota">Mi nota</th>
+          <th data-col="web">Nota web</th>
         </tr></thead>
         <tbody id="filas"></tbody>
       </table>
@@ -225,7 +228,7 @@ async function cargar() {
   try {
     const [partidas, listaJuegos, generos, plataformas] = await Promise.all([
       leerTodo('partidas', 'id, juego_id, plataforma_id, anio_jugado, servicio, terminado, nota'),
-      leerTodo('juegos', 'id, titulo, genero_id, anio_lanzamiento, portada, capturas'),
+      leerTodo('juegos', 'id, titulo, genero_id, anio_lanzamiento, portada, capturas, igdb_id, nota_web, nota_web_tipo, nota_web_votos'),
       leerTodo('generos', 'id, nombre'),
       leerTodo('plataformas', 'id, nombre')
     ]);
@@ -238,6 +241,9 @@ async function cargar() {
         id: x.id, juegoId: x.juego_id, plataformaId: x.plataforma_id, generoId: juego.genero_id,
         titulo: juego.titulo,
         portada: juego.portada,
+        web: juego.nota_web,
+        webTipo: juego.nota_web_tipo,
+        webVotos: juego.nota_web_votos,
         capturas: juego.capturas ?? [],
         plataforma: p.get(x.plataforma_id).nombre,
         genero: g.get(juego.genero_id).nombre,
@@ -301,7 +307,7 @@ async function guardar() {
   if (!titulo) throw new Error('Escribe un título.');
   const juego = { titulo, genero_id: numero('eGenero'), anio_lanzamiento: numero('eLanzamiento') };
 
-  if (elegida) Object.assign(juego, { igdb_id: elegida.id, portada: elegida.portada, capturas: elegida.capturas });
+  if (elegida) Object.assign(juego, datosIGDB(elegida));
 
   let juegoId;
   const existente = buscarJuego(titulo);
@@ -358,7 +364,8 @@ function exportarCSV() {
   if (!datos.length) { $('estado').textContent = 'No hay datos que exportar.'; return; }
   const columnas = [
     ['Título', 'titulo'], ['Plataforma', 'plataforma'], ['Género', 'genero'], ['Año jugado', 'jugado'],
-    ['Año lanzamiento', 'lanzamiento'], ['Servicio', 'servicio'], ['Terminado', 'terminado'], ['Nota', 'nota']
+    ['Año lanzamiento', 'lanzamiento'], ['Servicio', 'servicio'], ['Terminado', 'terminado'], ['Mi nota', 'nota'],
+    ['Nota web (0-100)', 'web'], ['Tipo nota web', 'webTipo']
   ];
   const celda = v => {
     const t = String(v ?? '');
@@ -402,13 +409,54 @@ function colocarVista(e) {
 }
 function ocultarVista() { $('vista').hidden = true; }
 
-async function buscarIGDB(titulo, anio) {
-  const { data, error } = await db.functions.invoke('hyper-action', { body: { titulo, anio } });
+async function invocar(body) {
+  const { data, error } = await db.functions.invoke('hyper-action', { body });
   if (error) {
     const detalle = await error.context?.json?.().catch(() => null);
     throw new Error(detalle?.error ?? detalle?.message ?? error.message);
   }
+  return data;
+}
+
+async function buscarIGDB(titulo, anio) {
+  const data = await invocar({ titulo, anio });
   return data.juegos;
+}
+
+const datosIGDB = j => ({
+  igdb_id: j.id, portada: j.portada, capturas: j.capturas,
+  nota_web: j.nota_web ?? null, nota_web_tipo: j.nota_web_tipo ?? null, nota_web_votos: j.nota_web_votos ?? null
+});
+
+// Las notas van de 0 a 100; se muestran de 0 a 10 para compararlas con la tuya
+const textoNota = d => d.web == null ? '—' : `${(d.web / 10).toFixed(1).replace('.', ',')} ${d.webTipo}`;
+
+async function actualizarNotas() {
+  const conocidos = juegos.filter(j => j.igdb_id);
+  if (!conocidos.length) { alert('Primero busca las carátulas.'); return; }
+  $('notas').disabled = true;
+  let puestas = 0, mensaje;
+  try {
+    $('estado').textContent = 'Consultando notas...';
+    const notas = {};
+    for (let i = 0; i < conocidos.length; i += 500) {
+      const ids = conocidos.slice(i, i + 500).map(j => j.igdb_id);
+      Object.assign(notas, (await invocar({ ids })).notas);
+    }
+    for (const [i, juego] of conocidos.entries()) {
+      const nota = notas[juego.igdb_id];
+      if (!nota || nota.nota_web === null) continue;
+      $('estado').textContent = `Guardando notas: ${i + 1} de ${conocidos.length}...`;
+      await exigir(db.from('juegos').update(nota).eq('id', juego.id));
+      puestas++;
+    }
+    mensaje = `Notas guardadas: ${puestas}. Sin nota o sin ficha: ${juegos.length - puestas}.`;
+  } catch (error) {
+    mensaje = 'Error con las notas: ' + error.message;
+  }
+  $('notas').disabled = false;
+  await cargar();
+  $('estado').textContent = mensaje;
 }
 
 async function buscarCaratula() {
@@ -449,7 +497,7 @@ async function completarCaratulas() {
     try {
       const [mejor] = await buscarIGDB(juego.titulo, juego.anio_lanzamiento);
       if (!mejor) { sinResultado.push(juego.titulo); continue; }
-      await exigir(db.from('juegos').update({ igdb_id: mejor.id, portada: mejor.portada, capturas: mejor.capturas }).eq('id', juego.id));
+      await exigir(db.from('juegos').update(datosIGDB(mejor)).eq('id', juego.id));
       if (!mejor.exacto) dudosos.push(juego.titulo);
     } catch (error) {
       fallo = error.message;
@@ -539,11 +587,12 @@ function pintar() {
     tr.addEventListener('pointerleave', ocultarVista);
     tr.addEventListener('click', () => abrirFicha(d));
     tr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirFicha(d); });
-    for (const campo of ['titulo', 'plataforma', 'genero', 'jugado', 'lanzamiento', 'servicio', 'terminado', 'nota']) {
+    for (const campo of ['titulo', 'plataforma', 'genero', 'jugado', 'lanzamiento', 'servicio', 'terminado', 'nota', 'web']) {
       const td = tr.insertCell();
-      td.textContent = d[campo] ?? '—';
+      td.textContent = campo === 'web' ? textoNota(d) : d[campo] ?? '—';
+      if (campo === 'web' && d.webVotos) td.title = `Media de ${d.webVotos} valoraciones`;
       td.dataset.campo = campo;
-      const etiqueta = { jugado: 'Jugado', lanzamiento: 'Salió', terminado: 'Terminado:', nota: 'Nota:' }[campo];
+      const etiqueta = { jugado: 'Jugado', lanzamiento: 'Salió', terminado: 'Terminado:', nota: 'Mi nota:', web: 'Web:' }[campo];
       if (etiqueta) td.dataset.etiqueta = etiqueta;
       if (d[campo] == null) td.className = 'vacio';
     }
@@ -587,6 +636,7 @@ function iniciar() {
     $('tabla').hidden = verStats;
     $('verStats').textContent = verStats ? 'Lista' : 'Estadísticas';
   });
+  $('notas').addEventListener('click', actualizarNotas);
   $('completar').addEventListener('click', completarCaratulas);
   $('buscarCaratula').addEventListener('click', buscarCaratula);
   addEventListener('scroll', ocultarVista, { passive: true });
