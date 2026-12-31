@@ -31,6 +31,12 @@
   .par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .par > * { min-width: 0; }
   #borrar { background: #7a2e2e; border-color: #9c3c3c; margin-right: auto; }
+  #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
+  .grafica { background: #1a1d23; border: 1px solid #2a2e38; border-radius: 10px; padding: 12px; }
+  .grafica h2 { font-size: 16px; margin: 0 0 10px; }
+  .barra { display: grid; grid-template-columns: 100px 1fr 34px; gap: 8px; align-items: center; margin: 4px 0; }
+  .barra span:last-child { text-align: right; color: #9da3b0; }
+  .barra div { height: 12px; background: #4fa878; border-radius: 0 4px 4px 0; }
   th { cursor: pointer; user-select: none; white-space: nowrap; color: #9da3b0; }
 </style>
 </head>
@@ -49,6 +55,7 @@
       <h1>Mis videojuegos</h1>
       <div class="botones">
         <button id="nuevo" class="principal">+ Añadir</button>
+        <button id="verStats">Estadísticas</button>
         <button id="exportar">Exportar CSV</button>
         <button id="salir">Salir</button>
       </div>
@@ -62,7 +69,8 @@
       <button id="limpiar">Limpiar</button>
     </div>
     <div id="resumen"></div>
-    <div class="tabla">
+    <div id="stats" hidden></div>
+    <div id="tabla" class="tabla">
       <table>
         <thead><tr>
           <th data-col="titulo">Título</th>
@@ -299,6 +307,41 @@ function rellenarFiltros() {
   }
 }
 
+// Barras horizontales: cuenta partidas agrupadas por lo que devuelva "clave"
+function grafica(titulo, lista, clave, porCantidad) {
+  const cuenta = new Map();
+  for (const d of lista) {
+    const k = clave(d);
+    cuenta.set(k, (cuenta.get(k) ?? 0) + 1);
+  }
+  const filas = [...cuenta].sort((a, b) =>
+    (porCantidad && b[1] - a[1]) || String(a[0]).localeCompare(String(b[0]), 'es', { numeric: true }));
+  const maximo = Math.max(...cuenta.values());
+
+  const caja = document.createElement('section');
+  caja.className = 'grafica';
+  caja.appendChild(document.createElement('h2')).textContent = titulo;
+  for (const [nombre, n] of filas) {
+    const fila = caja.appendChild(document.createElement('div'));
+    fila.className = 'barra';
+    fila.appendChild(document.createElement('span')).textContent = nombre;
+    const hueco = fila.appendChild(document.createElement('span'));
+    hueco.appendChild(document.createElement('div')).style.width = `${n / maximo * 100}%`;
+    fila.appendChild(document.createElement('span')).textContent = n;
+  }
+  return caja;
+}
+
+function pintarStats(lista) {
+  if (!lista.length) { $('stats').textContent = 'No hay partidas con esos filtros.'; return; }
+  $('stats').replaceChildren(
+    grafica('Por plataforma', lista, d => d.plataforma, true),
+    grafica('Por género', lista, d => d.genero, true),
+    grafica('Por año jugado', lista, d => d.jugado, false),
+    grafica('Por década de lanzamiento', lista, d => d.lanzamiento === null ? 'Sin dato' : `${Math.floor(d.lanzamiento / 10) * 10}-${Math.floor(d.lanzamiento / 10) * 10 + 9}`, false)
+  );
+}
+
 function pintar() {
   const texto = normalizar($('buscar').value.trim());
   const lista = datos.filter(d =>
@@ -325,6 +368,7 @@ function pintar() {
   }));
   const distintos = new Set(lista.map(d => d.juegoId)).size;
   $('resumen').textContent = `${lista.length} partidas · ${distintos} juegos`;
+  pintarStats(lista);
 
   document.querySelectorAll('th').forEach(th => {
     th.textContent = th.textContent.replace(/ [▲▼]$/, '') + (th.dataset.col === col ? (asc ? ' ▲' : ' ▼') : '');
@@ -348,6 +392,12 @@ function iniciar() {
     datos = [];
     $('filas').replaceChildren();
     mostrar('login');
+  });
+  $('verStats').addEventListener('click', () => {
+    const verStats = $('stats').hidden;
+    $('stats').hidden = !verStats;
+    $('tabla').hidden = verStats;
+    $('verStats').textContent = verStats ? 'Lista' : 'Estadísticas';
   });
   $('exportar').addEventListener('click', exportarCSV);
   $('nuevo').addEventListener('click', () => abrirFicha());
