@@ -403,7 +403,7 @@ function colocarVista(e) {
 function ocultarVista() { $('vista').hidden = true; }
 
 async function buscarIGDB(titulo, anio) {
-  const { data, error } = await db.functions.invoke('igdb', { body: { titulo, anio } });
+  const { data, error } = await db.functions.invoke('hyper-action', { body: { titulo, anio } });
   if (error) {
     const detalle = await error.context?.json?.().catch(() => null);
     throw new Error(detalle?.error ?? detalle?.message ?? error.message);
