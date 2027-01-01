@@ -172,6 +172,7 @@
       <select id="fGenero"></select>
       <select id="fAnio"></select>
       <select id="fServicio"></select>
+      <select id="fEstado" hidden></select>
       <select id="fOrden" aria-label="Ordenar">
         <option value="titulo:asc">Título A-Z</option>
         <option value="jugado:desc">Jugados recientes</option>
@@ -216,6 +217,7 @@
         <label>Estado <select id="eEstado">
           <option value="terminado">Terminado</option><option value="en_curso">En curso</option>
           <option value="abandonado">Abandonado</option><option value="sin_final">Sin final</option>
+          <option value="pendiente">Pendiente</option>
         </select></label>
         <label>Porcentaje <input id="ePorcentaje" type="number" min="0" max="100"></label>
         <label>Nota (0-10) <input id="eNota" type="number" min="0" max="10"></label>
@@ -246,11 +248,12 @@ const FILTROS = [
   ['fPlataforma', 'plataforma', 'Todas las plataformas'],
   ['fGenero', 'genero', 'Todos los géneros'],
   ['fAnio', 'jugado', 'Todos los años jugados'],
-  ['fServicio', 'servicio', 'Todos los servicios']
+  ['fServicio', 'servicio', 'Todos los servicios'],
+  ['fEstado', 'estado', 'Todos los estados']
 ];
 let db, datos = [], juegos = [], editando = null, elegida = null, orden = { col: 'titulo', asc: true };
 
-const ESTADOS = { terminado: 'Terminado', en_curso: 'En curso', abandonado: 'Abandonado', sin_final: 'Sin final' };
+const ESTADOS = { terminado: 'Terminado', en_curso: 'En curso', abandonado: 'Abandonado', sin_final: 'Sin final', pendiente: 'Pendiente' };
 const normalizar = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function mostrar(vista, mensaje = '') {
@@ -323,6 +326,7 @@ const numero = id => $(id).value === '' ? null : Number($(id).value);
 function abrirFicha(d = null) {
   editando = d;
   $('ficha').reset();
+  $('eJugado').disabled = false;
   $('errorFicha').textContent = '';
   $('tituloFicha').textContent = d ? 'Editar partida' : 'Añadir juego';
   $('borrar').hidden = !d;
@@ -348,8 +352,14 @@ function abrirFicha(d = null) {
 function ajustarPorcentaje() {
   const estado = $('eEstado').value, campo = $('ePorcentaje');
   if (estado === 'terminado') campo.value = 100;
-  else if (estado === 'sin_final' || campo.value === '100') campo.value = '';
-  campo.disabled = estado === 'terminado' || estado === 'sin_final';
+  else if (estado === 'sin_final' || estado === 'pendiente' || campo.value === '100') campo.value = '';
+  campo.disabled = ['terminado', 'sin_final', 'pendiente'].includes(estado);
+  // Un pendiente aún no tiene año jugado
+  const pendiente = estado === 'pendiente', anio = $('eJugado');
+  if (pendiente) anio.value = '';
+  else if (anio.disabled) anio.value = new Date().getFullYear();
+  anio.disabled = pendiente;
+  anio.required = !pendiente;
 }
 
 // Ejecuta una consulta y falla si Supabase devuelve error o no toca ninguna fila
@@ -615,7 +625,7 @@ function pintarStats(lista) {
   $('stats').replaceChildren(
     grafica('Por plataforma', lista, d => d.plataforma, true),
     grafica('Por género', lista, d => d.genero, true),
-    grafica('Por año jugado', lista, d => d.jugado, false),
+    grafica('Por año jugado', lista.filter(d => d.jugado !== null), d => d.jugado, false),
     grafica('Por década de lanzamiento', lista, d => d.lanzamiento === null ? 'Sin dato' : `${Math.floor(d.lanzamiento / 10) * 10}-${Math.floor(d.lanzamiento / 10) * 10 + 9}`, false)
   );
 }
@@ -745,6 +755,9 @@ function iniciar() {
     const activo = $('verPendientes').checked;
     $('soloPendientes').disabled = !activo;
     if (!activo) $('soloPendientes').checked = false;
+    // El filtro por estado solo tiene sentido con los no terminados a la vista
+    $('fEstado').hidden = !activo;
+    if (!activo) $('fEstado').value = '';
   };
   ajustarCasillas();
   $('soloPendientes').addEventListener('change', pintar);
