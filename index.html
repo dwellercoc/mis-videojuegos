@@ -98,6 +98,14 @@
   #candidatos { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 10px; }
   #candidatos button { flex: 0 0 96px; padding: 4px; font: 12px system-ui, sans-serif; }
   #candidatos img { width: 100%; display: block; }
+  /* Estado y progreso */
+  .casilla { display: flex; align-items: center; gap: 8px; padding: 8px 2px; cursor: pointer; }
+  .casilla input { width: 18px; height: 18px; margin: 0; accent-color: var(--amarillo); }
+  #filtros .casilla { flex-basis: auto; }
+  progress { display: block; width: 90px; height: 8px; margin-top: 4px; border: 0; background: var(--borde); accent-color: var(--amarillo); }
+  progress::-webkit-progress-bar { background: var(--borde); }
+  progress::-webkit-progress-value { background: var(--amarillo); }
+  progress::-moz-progress-bar { background: var(--amarillo); }
 </style>
 </head>
 <body>
@@ -138,6 +146,7 @@
         <option value="web:desc">Mejor nota web</option>
       </select>
       <button id="limpiar">Limpiar</button>
+      <label class="casilla"><input id="verPendientes" type="checkbox"> Mostrar no terminados</label>
     </div>
     <div id="resumen"></div>
     <div id="stats" hidden></div>
@@ -150,7 +159,7 @@
           <th data-col="jugado">Jugado</th>
           <th data-col="lanzamiento">Lanzamiento</th>
           <th data-col="servicio">Servicio</th>
-          <th data-col="terminado">Terminado</th>
+          <th data-col="estado">Estado</th>
           <th data-col="nota">Mi nota</th>
           <th data-col="web">Nota web</th>
         </tr></thead>
@@ -169,9 +178,11 @@
         <label>Plataforma <select id="ePlataforma" required></select></label>
         <label>Año en que lo jugaste <input id="eJugado" type="number" min="1970" max="2100" required></label>
         <label>Servicio <input id="eServicio" list="listaServicios" placeholder="Game Pass..."></label>
-        <label>Terminado <select id="eTerminado">
-          <option value="">—</option><option value="true">Sí</option><option value="false">No</option>
+        <label>Estado <select id="eEstado">
+          <option value="terminado">Terminado</option><option value="en_curso">En curso</option>
+          <option value="abandonado">Abandonado</option><option value="sin_final">Sin final</option>
         </select></label>
+        <label>Porcentaje <input id="ePorcentaje" type="number" min="0" max="100"></label>
         <label>Nota (0-10) <input id="eNota" type="number" min="0" max="10"></label>
       </div>
       <button type="button" id="buscarCaratula" style="margin-bottom: 10px">Buscar carátula</button>
@@ -204,6 +215,7 @@ const FILTROS = [
 ];
 let db, datos = [], juegos = [], editando = null, elegida = null, orden = { col: 'titulo', asc: true };
 
+const ESTADOS = { terminado: 'Terminado', en_curso: 'En curso', abandonado: 'Abandonado', sin_final: 'Sin final' };
 const normalizar = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function mostrar(vista, mensaje = '') {
@@ -227,7 +239,7 @@ async function cargar() {
   mostrar($('app').hidden ? '' : 'app', 'Cargando juegos...');
   try {
     const [partidas, listaJuegos, generos, plataformas] = await Promise.all([
-      leerTodo('partidas', 'id, juego_id, plataforma_id, anio_jugado, servicio, terminado, nota'),
+      leerTodo('partidas', 'id, juego_id, plataforma_id, anio_jugado, servicio, estado, porcentaje, nota'),
       leerTodo('juegos', 'id, titulo, genero_id, anio_lanzamiento, portada, capturas, igdb_id, nota_web, nota_web_tipo, nota_web_votos'),
       leerTodo('generos', 'id, nombre'),
       leerTodo('plataformas', 'id, nombre')
@@ -250,7 +262,9 @@ async function cargar() {
         jugado: x.anio_jugado,
         lanzamiento: juego.anio_lanzamiento,
         servicio: x.servicio,
-        terminado: x.terminado === null ? null : (x.terminado ? 'Sí' : 'No'),
+        estadoId: x.estado,
+        estado: ESTADOS[x.estado],
+        porcentaje: x.porcentaje,
         nota: x.nota
       };
     });
@@ -285,13 +299,22 @@ function abrirFicha(d = null) {
     const valores = {
       eTitulo: d.titulo, eGenero: d.generoId, eLanzamiento: d.lanzamiento, ePlataforma: d.plataformaId,
       eJugado: d.jugado, eServicio: d.servicio, eNota: d.nota,
-      eTerminado: d.terminado === null ? '' : String(d.terminado === 'Sí')
+      eEstado: d.estadoId, ePorcentaje: d.porcentaje
     };
     for (const [id, v] of Object.entries(valores)) $(id).value = v ?? '';
   } else {
     $('eJugado').value = new Date().getFullYear();
   }
+  ajustarPorcentaje();
   $('dialogo').showModal();
+}
+
+// Terminado fija el 100 %; en los juegos sin final no hay porcentaje
+function ajustarPorcentaje() {
+  const estado = $('eEstado').value, campo = $('ePorcentaje');
+  if (estado === 'terminado') campo.value = 100;
+  else if (estado === 'sin_final' || campo.value === '100') campo.value = '';
+  campo.disabled = estado === 'terminado' || estado === 'sin_final';
 }
 
 // Ejecuta una consulta y falla si Supabase devuelve error o no toca ninguna fila
@@ -330,7 +353,9 @@ async function guardar() {
     plataforma_id: numero('ePlataforma'),
     anio_jugado: numero('eJugado'),
     servicio: $('eServicio').value.trim() || null,
-    terminado: $('eTerminado').value === '' ? null : $('eTerminado').value === 'true',
+    estado: $('eEstado').value,
+    porcentaje: numero('ePorcentaje'),
+    terminado: $('eEstado').value === 'terminado',
     nota: numero('eNota')
   };
   await exigir(editando
@@ -364,7 +389,7 @@ function exportarCSV() {
   if (!datos.length) { $('estado').textContent = 'No hay datos que exportar.'; return; }
   const columnas = [
     ['Título', 'titulo'], ['Plataforma', 'plataforma'], ['Género', 'genero'], ['Año jugado', 'jugado'],
-    ['Año lanzamiento', 'lanzamiento'], ['Servicio', 'servicio'], ['Terminado', 'terminado'], ['Mi nota', 'nota'],
+    ['Año lanzamiento', 'lanzamiento'], ['Servicio', 'servicio'], ['Estado', 'estado'], ['Porcentaje', 'porcentaje'], ['Mi nota', 'nota'],
     ['Nota web (0-100)', 'web'], ['Tipo nota web', 'webTipo']
   ];
   const celda = v => {
@@ -562,9 +587,12 @@ function pintarStats(lista) {
 
 function pintar() {
   const texto = normalizar($('buscar').value.trim());
-  const lista = datos.filter(d =>
+  const todos = $('verPendientes').checked;
+  const coinciden = datos.filter(d =>
     normalizar(d.titulo).includes(texto) &&
     FILTROS.every(([id, campo]) => !$(id).value || String(d[campo]) === $(id).value));
+  const lista = todos ? coinciden : coinciden.filter(d => d.estadoId === 'terminado');
+  const ocultas = coinciden.length - lista.length;
 
   const { col, asc } = orden;
   lista.sort((a, b) => {
@@ -587,19 +615,23 @@ function pintar() {
     tr.addEventListener('pointerleave', ocultarVista);
     tr.addEventListener('click', () => abrirFicha(d));
     tr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirFicha(d); });
-    for (const campo of ['titulo', 'plataforma', 'genero', 'jugado', 'lanzamiento', 'servicio', 'terminado', 'nota', 'web']) {
+    for (const campo of ['titulo', 'plataforma', 'genero', 'jugado', 'lanzamiento', 'servicio', 'estado', 'nota', 'web']) {
       const td = tr.insertCell();
       td.textContent = campo === 'web' ? textoNota(d) : d[campo] ?? '—';
       if (campo === 'web' && d.webVotos) td.title = `Media de ${d.webVotos} valoraciones`;
       td.dataset.campo = campo;
-      const etiqueta = { jugado: 'Jugado', lanzamiento: 'Salió', terminado: 'Terminado:', nota: 'Mi nota:', web: 'Web:' }[campo];
+      const etiqueta = { jugado: 'Jugado', lanzamiento: 'Salió',  nota: 'Mi nota:', web: 'Web:' }[campo];
       if (etiqueta) td.dataset.etiqueta = etiqueta;
       if (d[campo] == null) td.className = 'vacio';
+      if (campo === 'estado' && d.porcentaje != null && d.estadoId !== 'terminado') {
+        td.textContent += ` ${d.porcentaje} %`;
+        td.appendChild(Object.assign(document.createElement('progress'), { max: 100, value: d.porcentaje }));
+      }
     }
     return tr;
   }));
   const distintos = new Set(lista.map(d => d.juegoId)).size;
-  $('resumen').textContent = `${lista.length} partidas · ${distintos} juegos`;
+  $('resumen').textContent = `${lista.length} partidas · ${distintos} juegos` + (ocultas ? ` · ${ocultas} sin terminar ocultas` : '');
   pintarStats(lista);
 
   document.querySelectorAll('th').forEach(th => {
@@ -624,6 +656,16 @@ function iniciar() {
     datos = [];
     $('filas').replaceChildren();
     mostrar('login');
+  });
+  $('eEstado').addEventListener('change', ajustarPorcentaje);
+  $('ePorcentaje').addEventListener('change', () => {
+    if ($('ePorcentaje').value === '100') { $('eEstado').value = 'terminado'; ajustarPorcentaje(); }
+  });
+  // La casilla se recuerda en este navegador
+  try { $('verPendientes').checked = localStorage.getItem('verPendientes') === '1'; } catch {}
+  $('verPendientes').addEventListener('change', () => {
+    try { localStorage.setItem('verPendientes', $('verPendientes').checked ? '1' : '0'); } catch {}
+    pintar();
   });
   $('fOrden').addEventListener('change', () => {
     const [col, sentido] = $('fOrden').value.split(':');
