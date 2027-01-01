@@ -180,7 +180,7 @@
     #menu { left: 0; }
   }
   /* Usuario de solo consulta */
-  .lectura :is(#nuevo, #completar, #notas, #guardar, #borrar, #buscarCaratula) { display: none !important; }
+  .lectura :is(#nuevo, #importar, #completar, #notas, #guardar, #borrar, #buscarCaratula) { display: none !important; }
   .lectura #ficha :disabled { opacity: 1; cursor: default; }
 </style>
 </head>
@@ -209,6 +209,8 @@
               <button id="completar">Carátulas</button>
               <button id="notas">Notas web</button>
               <button id="exportar">Exportar CSV</button>
+              <button id="importar">Importar CSV</button>
+              <input id="archivoCSV" type="file" accept=".csv,text/csv" hidden>
               <button id="salir">Salir</button>
             </div>
           </div>
@@ -650,6 +652,145 @@ async function completarCaratulas() {
   $('estado').textContent = informe.join(' | ') || 'Carátulas completadas.';
 }
 
+// Lee un CSV (separado por ; o ,) respetando las comillas
+function leerCSV(texto) {
+  const primera = texto.split(/\r?\n/, 1)[0];
+  const sep = primera.includes(';') ? ';' : ',';
+  const filas = [];
+  let fila = [], celda = '', comillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (comillas) {
+      if (c !== '"') celda += c;
+      else if (texto[i + 1] === '"') { celda += '"'; i++; }
+      else comillas = false;
+    } else if (c === '"' && celda === '') comillas = true;
+    else if (c === sep) { fila.push(celda); celda = ''; }
+    else if (c === '\n') { fila.push(celda); filas.push(fila); fila = []; celda = ''; }
+    else if (c !== '\r') celda += c;
+  }
+  if (celda !== '' || fila.length) { fila.push(celda); filas.push(fila); }
+  return filas;
+}
+
+// "Game Boy", "Gameboy" y "game-boy" son el mismo nombre
+const clave = t => normalizar(String(t)).replace(/[^a-z0-9]/g, '');
+
+// Convierte el texto del CSV en partidas válidas, repetidas y erróneas
+function analizarCSV(texto) {
+  const [cabecera = [], ...filas] = leerCSV(texto.replace(/^\uFEFF/, ''));
+  const nombres = cabecera.map(clave);
+  const columna = (...posibles) => nombres.findIndex(n => posibles.includes(n));
+  const col = {
+    titulo: columna('titulo'), plataforma: columna('plataforma'), genero: columna('genero'),
+    jugado: columna('anojugado', 'ano'), lanzamiento: columna('anolanzamiento'), servicio: columna('servicio'),
+    estado: columna('estado'), porcentaje: columna('porcentaje'), nota: columna('minota', 'nota'),
+    web: columna('notaweb0100'), webTipo: columna('tiponotaweb')
+  };
+  if (col.titulo < 0 || col.plataforma < 0 || col.genero < 0) throw new Error('El archivo necesita las columnas Título, Plataforma y Género.');
+
+  const identidad = (titulo, plataforma, anio) => `${normalizar(titulo)}|${clave(plataforma)}|${anio ?? ''}`;
+  const vistas = new Set(datos.map(d => identidad(d.titulo, d.plataforma, d.jugado)));
+  const nuevas = [], errores = [];
+  let repetidas = 0;
+
+  filas.forEach((f, i) => {
+    const valor = c => col[c] < 0 ? '' : (f[col[c]] ?? '').trim();
+    const titulo = valor('titulo');
+    if (!titulo) return;
+    try {
+      const entero = (c, min, max, nombre) => {
+        if (valor(c) === '') return null;
+        const n = Number(valor(c));
+        if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${nombre} no válido`);
+        return n;
+      };
+      const plataforma = valor('plataforma'), genero = valor('genero');
+      if (!plataforma || !genero) throw new Error('falta plataforma o género');
+      let estado = valor('estado') ? Object.keys(ESTADOS).find(k => clave(ESTADOS[k]) === clave(valor('estado'))) : 'terminado';
+      if (!estado) throw new Error('estado desconocido');
+      const jugado = estado === 'pendiente' ? null : entero('jugado', 1970, 2100, 'año jugado');
+      if (estado !== 'pendiente' && jugado === null) throw new Error('falta el año jugado');
+      let porcentaje = entero('porcentaje', 0, 100, 'porcentaje');
+      if (porcentaje === 100 && estado === 'en_curso') estado = 'terminado';
+      if (estado === 'terminado') porcentaje = 100;
+      if (estado === 'sin_final' || estado === 'pendiente') porcentaje = null;
+      const web = entero('web', 0, 100, 'nota web');
+      const p = {
+        titulo, plataforma, genero, estado, porcentaje, jugado, web,
+        webTipo: web === null ? null : valor('webTipo') || null,
+        lanzamiento: entero('lanzamiento', 1950, 2100, 'año de lanzamiento'),
+        servicio: valor('servicio') || null,
+        nota: entero('nota', 0, 10, 'nota')
+      };
+      const id = identidad(titulo, plataforma, jugado);
+      if (vistas.has(id)) { repetidas++; return; }
+      vistas.add(id);
+      nuevas.push(p);
+    } catch (error) {
+      errores.push(`Línea ${i + 2} (${titulo}): ${error.message}`);
+    }
+  });
+  return { nuevas, repetidas, errores };
+}
+
+async function importarCSV(archivo) {
+  try {
+    await cargar(); // para comparar con los datos actuales
+    const bytes = await archivo.arrayBuffer();
+    let texto;
+    try { texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { texto = new TextDecoder('windows-1252').decode(bytes); } // CSV guardado por Excel
+    const { nuevas, repetidas, errores } = analizarCSV(texto);
+
+    const [generos, plataformas] = await Promise.all([leerTodo('generos', 'id, nombre'), leerTodo('plataformas', 'id, nombre')]);
+    const faltan = (lista, campo) => [...new Map(nuevas
+      .filter(p => !lista.some(x => clave(x.nombre) === clave(p[campo])))
+      .map(p => [clave(p[campo]), p[campo]])).values()];
+    const nuevosGeneros = faltan(generos, 'genero'), nuevasPlataformas = faltan(plataformas, 'plataforma');
+
+    const resumen = [
+      `Partidas a añadir: ${nuevas.length}`,
+      `Ya existentes o repetidas (se omiten): ${repetidas}`,
+      errores.length && `Con errores (se omiten): ${errores.length}\n${errores.slice(0, 5).join('\n')}`,
+      nuevosGeneros.length && `Géneros NUEVOS que se crearán: ${nuevosGeneros.join(', ')}`,
+      nuevasPlataformas.length && `Plataformas NUEVAS que se crearán: ${nuevasPlataformas.join(', ')}`
+    ].filter(Boolean).join('\n');
+    if (!nuevas.length) { alert(`No hay nada que importar.\n\n${resumen}`); return; }
+    if (!confirm(`${resumen}\n\n¿Importar?`)) return;
+
+    const insertar = async (tabla, filas) => {
+      if (!filas.length) return [];
+      const { data, error } = await db.from(tabla).insert(filas).select();
+      if (error) throw error;
+      return data;
+    };
+    generos.push(...await insertar('generos', nuevosGeneros.map(nombre => ({ nombre }))));
+    plataformas.push(...await insertar('plataformas', nuevasPlataformas.map(nombre => ({ nombre }))));
+    const idDe = (lista, nombre) => lista.find(x => clave(x.nombre) === clave(nombre)).id;
+
+    // Los juegos que ya existen no se tocan; solo se crean los que faltan
+    const porCrear = new Map();
+    for (const p of nuevas) {
+      if (!buscarJuego(p.titulo) && !porCrear.has(normalizar(p.titulo))) porCrear.set(normalizar(p.titulo), p);
+    }
+    juegos.push(...await insertar('juegos', [...porCrear.values()].map(p => ({
+      titulo: p.titulo, genero_id: idDe(generos, p.genero), anio_lanzamiento: p.lanzamiento,
+      nota_web: p.web, nota_web_tipo: p.webTipo
+    }))));
+    await insertar('partidas', nuevas.map(p => ({
+      juego_id: buscarJuego(p.titulo).id, plataforma_id: idDe(plataformas, p.plataforma),
+      anio_jugado: p.jugado, servicio: p.servicio, estado: p.estado, porcentaje: p.porcentaje,
+      terminado: p.estado === 'terminado', nota: p.nota
+    })));
+    await cargar();
+    alert(`Importadas ${nuevas.length} partidas.${porCrear.size ? ' Usa «Carátulas» para completar los juegos nuevos.' : ''}`);
+  } catch (error) {
+    await cargar();
+    alert('No se ha podido importar: ' + error.message);
+  }
+}
+
 function rellenarFiltros() {
   for (const [id, campo, texto] of FILTROS) {
     const valores = [...new Set(datos.map(d => d[campo]).filter(v => v !== null))]
@@ -884,6 +1025,12 @@ function iniciar() {
   $('herramientas').addEventListener('click', () => abrirMenu($('menu').hidden));
   document.addEventListener('click', e => { if (e.target !== $('herramientas')) abrirMenu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') abrirMenu(false); });
+  $('importar').addEventListener('click', () => $('archivoCSV').click());
+  $('archivoCSV').addEventListener('change', async () => {
+    const [archivo] = $('archivoCSV').files;
+    $('archivoCSV').value = ''; // permite volver a elegir el mismo archivo
+    if (archivo) await importarCSV(archivo);
+  });
   $('exportar').addEventListener('click', exportarCSV);
   $('nuevo').addEventListener('click', () => abrirFicha());
   $('cancelar').addEventListener('click', () => $('dialogo').close());
