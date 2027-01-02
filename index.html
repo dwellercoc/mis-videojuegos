@@ -35,8 +35,9 @@
   #borrar { background: #7a2e2e; border-color: #9c3c3c; margin-right: auto; }
   #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
   .grafica { background: #1a1d23; border: 1px solid #2a2e38; border-radius: 10px; padding: 12px; }
-  .grafica h2 { font-size: 16px; margin: 0 0 10px; }
-  .barra { display: grid; grid-template-columns: 100px 1fr 34px; gap: 8px; align-items: center; margin: 4px 0; }
+  .grafica h2 { font-size: 16px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #ordenAnios { font-size: 12px; padding: 4px 8px; font-weight: 400; }
+  .barra { display: grid; grid-template-columns: 100px 1fr 76px; gap: 8px; align-items: center; margin: 4px 0; }
   .barra span:last-child { text-align: right; color: #9da3b0; }
   .barra div { height: 12px; background: #4fa878; border-radius: 0 4px 4px 0; }
   th { cursor: pointer; user-select: none; white-space: nowrap; color: #9da3b0; }
@@ -182,6 +183,34 @@
   /* Usuario de solo consulta */
   .lectura :is(#nuevo, #importar, #completar, #notas, #gestionar, #guardar, #borrar, #buscarCaratula) { display: none !important; }
   .lectura #ficha :disabled { opacity: 1; cursor: default; }
+  /* Estadísticas: años a todo lo ancho y barras pulsables */
+  .grafica.ancha { grid-column: 1 / -1; min-width: 0; }
+  #stats button.barra, #stats button.columna { background: transparent; border: 0; box-shadow: none; transform: none; color: var(--crema); font-family: system-ui, sans-serif; }
+  #stats button.barra { width: 100%; padding: 2px 4px; text-align: left; }
+  #stats button.barra span:last-child { white-space: nowrap; font-size: 13px; }
+  #stats button[data-filtro]:not(:disabled):hover, #stats button[data-filtro]:focus-visible { background: #4a2718; }
+  #stats button[aria-pressed="true"] { background: #4a2718; box-shadow: inset 0 0 0 2px var(--naranja); }
+  .columnas { display: flex; align-items: flex-start; gap: 4px; overflow-x: auto; padding-bottom: 10px; scrollbar-color: var(--amarillo) var(--fondo); }
+  /* Barra de desplazamiento bien visible donde el navegador no admite scrollbar-color */
+  @supports not (scrollbar-color: auto) {
+    .columnas::-webkit-scrollbar { height: 12px; }
+    .columnas::-webkit-scrollbar-track { background: var(--fondo); }
+    .columnas::-webkit-scrollbar-thumb { background: var(--amarillo); }
+  }
+  #stats button.columna { flex: 1 0 44px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0; }
+  #stats button.columna:disabled { cursor: default; opacity: .45; }
+  .columna > span:first-child { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; height: 256px; border-bottom: 2px solid var(--borde); }
+  .columna b { font-size: 14px; font-weight: 400; }
+  .columna i { display: block; width: 70%; background: var(--amarillo); }
+  .columna > span:last-child { font-size: 13px; color: var(--tenue); }
+  /* Historia por épocas */
+  .epocas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  #stats button.epoca { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; padding: 10px; text-align: left; background: var(--fondo); border: 2px solid var(--borde); border-top: 4px solid var(--amarillo); box-shadow: none; transform: none; color: var(--crema); font-family: system-ui, sans-serif; font-size: 14px; }
+  .epoca strong { font-size: 18px; color: var(--amarillo); }
+  .epoca .total { color: var(--tenue); }
+  .epoca em { margin-top: 8px; font-style: normal; font-size: 12px; color: var(--tenue); }
+  .epoca .linea { display: flex; justify-content: space-between; gap: 8px; }
+  .epoca .linea span:last-child { color: var(--amarillo); }
   /* Plataformas y géneros */
   #dialogoListas .pestanas button.activa { border-color: var(--amarillo); color: var(--amarillo); }
   #formNuevo { display: flex; gap: 8px; margin: 12px 0 4px; }
@@ -258,6 +287,8 @@
       <select id="fAnio"></select>
       <select id="fServicio"></select>
       <select id="fEstado" hidden></select>
+      <select id="fDecada" aria-label="Década de lanzamiento" hidden></select>
+      <select id="fEpoca" aria-label="Época en que jugaste" hidden></select>
       <select id="fOrden" aria-label="Ordenar">
         <option value="titulo:asc">Título A-Z</option>
         <option value="jugado:desc">Jugados recientes</option>
@@ -353,7 +384,9 @@ const FILTROS = [
   ['fGenero', 'genero', 'Todos los géneros'],
   ['fAnio', 'jugado', 'Todos los años jugados'],
   ['fServicio', 'servicio', 'Todos los servicios'],
-  ['fEstado', 'estado', 'Todos los estados']
+  ['fEstado', 'estado', 'Todos los estados'],
+  ['fDecada', 'decada', 'Todas las décadas'],
+  ['fEpoca', 'epoca', 'Todas las épocas']
 ];
 let enGaleria = false, propietario = false, db, datos = [], juegos = [], editando = null, elegida = null, orden = { col: 'titulo', asc: true };
 
@@ -410,6 +443,8 @@ async function cargar() {
         genero: g.get(juego.genero_id).nombre,
         jugado: x.anio_jugado,
         lanzamiento: juego.anio_lanzamiento,
+        decada: decadaDe(juego.anio_lanzamiento),
+        epoca: x.anio_jugado === null ? null : nombreEpoca(x.anio_jugado),
         servicio: x.servicio,
         estadoId: x.estado,
         estado: ESTADOS[x.estado],
@@ -969,12 +1004,58 @@ function rellenarFiltros() {
 }
 
 // Barras horizontales: cuenta partidas agrupadas por lo que devuelva "clave"
-function grafica(titulo, lista, clave, porCantidad) {
+// Orden de la gráfica de años: por defecto, del año actual al más antiguo
+let aniosAsc = false, posAnios = 0;
+try { aniosAsc = localStorage.getItem('aniosAsc') === '1'; } catch {}
+
+function botonOrdenAnios() {
+  const boton = Object.assign(document.createElement('button'), {
+    type: 'button', id: 'ordenAnios', textContent: aniosAsc ? 'Antiguos primero ↑' : 'Recientes primero ↓', title: 'Cambiar el orden'
+  });
+  boton.addEventListener('click', () => {
+    aniosAsc = !aniosAsc;
+    posAnios = 0;
+    try { localStorage.setItem('aniosAsc', aniosAsc ? '1' : '0'); } catch {}
+    pintar();
+    $('ordenAnios').focus();
+  });
+  return boton;
+}
+
+const porcentajeDe = (n, total) => {
+  const p = n / total * 100;
+  return p > 0 && p < 1 ? '<1 %' : `${Math.round(p)} %`;
+};
+const decadaDe = anio => anio === null ? 'Sin dato' : `${Math.floor(anio / 10) * 10}-${Math.floor(anio / 10) * 10 + 9}`;
+
+// Cada barra es un botón que pone o quita su filtro
+function barraFiltro(clase, filtroId, valor, descripcion) {
+  const activo = $(filtroId).value === String(valor);
+  const boton = Object.assign(document.createElement('button'), { type: 'button', className: clase });
+  boton.dataset.filtro = filtroId;
+  boton.dataset.valor = valor;
+  boton.setAttribute('aria-pressed', activo);
+  boton.title = `${descripcion} · ${activo ? 'Quitar filtro' : 'Filtrar'}`;
+  boton.addEventListener('click', () => {
+    $(filtroId).value = activo ? '' : String(valor);
+    pintar();
+    [...$('stats').querySelectorAll('button[data-filtro]')]
+      .find(b => b.dataset.filtro === filtroId && b.dataset.valor === String(valor))?.focus({ preventScroll: true });
+  });
+  return boton;
+}
+
+function contar(lista, clave) {
   const cuenta = new Map();
   for (const d of lista) {
     const k = clave(d);
     cuenta.set(k, (cuenta.get(k) ?? 0) + 1);
   }
+  return cuenta;
+}
+
+function grafica(titulo, lista, clave, porCantidad, filtroId) {
+  const cuenta = contar(lista, clave);
   const filas = [...cuenta].sort((a, b) =>
     (porCantidad && b[1] - a[1]) || String(a[0]).localeCompare(String(b[0]), 'es', { numeric: true }));
   const maximo = Math.max(...cuenta.values());
@@ -983,12 +1064,93 @@ function grafica(titulo, lista, clave, porCantidad) {
   caja.className = 'grafica';
   caja.appendChild(document.createElement('h2')).textContent = titulo;
   for (const [nombre, n] of filas) {
-    const fila = caja.appendChild(document.createElement('div'));
-    fila.className = 'barra';
+    const porciento = porcentajeDe(n, lista.length);
+    const fila = caja.appendChild(barraFiltro('barra', filtroId, nombre, `${nombre}: ${n} (${porciento})`));
     fila.appendChild(document.createElement('span')).textContent = nombre;
     const hueco = fila.appendChild(document.createElement('span'));
     hueco.appendChild(document.createElement('div')).style.width = `${n / maximo * 100}%`;
-    fila.appendChild(document.createElement('span')).textContent = n;
+    fila.appendChild(document.createElement('span')).textContent = `${n} · ${porciento}`;
+  }
+  return caja;
+}
+
+// Línea de tiempo: incluye los años sin juegos para que se vean los huecos
+function graficaAnios(lista) {
+  const caja = document.createElement('section');
+  caja.className = 'grafica ancha';
+  const h2 = caja.appendChild(document.createElement('h2'));
+  h2.textContent = 'Por año jugado';
+  h2.append(botonOrdenAnios());
+  const conAnio = lista.filter(d => d.jugado !== null);
+  if (!conAnio.length) return caja;
+
+  const cuenta = contar(conAnio, d => d.jugado);
+  const todos = datos.map(d => d.jugado).filter(v => v !== null);
+  const desde = Math.min(...todos), hasta = Math.max(new Date().getFullYear(), ...todos);
+  const anios = Array.from({ length: hasta - desde + 1 }, (_, i) => aniosAsc ? desde + i : hasta - i);
+  const maximo = Math.max(...cuenta.values());
+
+  const zona = caja.appendChild(document.createElement('div'));
+  zona.className = 'columnas';
+  zona.addEventListener('scroll', () => { posAnios = zona.scrollLeft; }, { passive: true });
+  for (const anio of anios) {
+    const n = cuenta.get(anio) ?? 0;
+    const columna = zona.appendChild(barraFiltro('columna', 'fAnio', anio,
+      n ? `${anio}: ${n} (${porcentajeDe(n, conAnio.length)})` : `${anio}: ninguno`));
+    columna.disabled = !n;
+    const alto = columna.appendChild(document.createElement('span'));
+    alto.appendChild(document.createElement('b')).textContent = n || '';
+    alto.appendChild(document.createElement('i')).style.height = `${n / maximo * 230}px`;
+    columna.appendChild(document.createElement('span')).textContent = anio;
+  }
+  return caja;
+}
+
+const nombreEpoca = anio => {
+  const decada = Math.floor(anio / 10) * 10;
+  return `Años ${decada < 2000 ? decada % 100 : decada}`;
+};
+
+// Historia por épocas: qué se jugaba en cada década (sigue el orden de la gráfica de años)
+function historiaEpocas(lista) {
+  const caja = document.createElement('section');
+  caja.className = 'grafica ancha';
+  caja.appendChild(document.createElement('h2')).textContent = 'Tu historia por épocas';
+  const zona = caja.appendChild(document.createElement('div'));
+  zona.className = 'epocas';
+
+  const porDecada = new Map();
+  for (const d of lista) {
+    if (d.jugado === null) continue;
+    const decada = Math.floor(d.jugado / 10) * 10;
+    if (!porDecada.has(decada)) porDecada.set(decada, []);
+    porDecada.get(decada).push(d);
+  }
+  const mayores = (cuenta, cuantos) => [...cuenta]
+    .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'es', { numeric: true }))
+    .slice(0, cuantos);
+  const crear = (padre, etiqueta, texto, clase = '') =>
+    padre.appendChild(Object.assign(document.createElement(etiqueta), { textContent: texto, className: clase }));
+
+  for (const decada of [...porDecada.keys()].sort((a, b) => aniosAsc ? a - b : b - a)) {
+    const juegosEpoca = porDecada.get(decada);
+    const nombre = nombreEpoca(decada), total = juegosEpoca.length;
+    const tarjeta = zona.appendChild(barraFiltro('epoca', 'fEpoca', nombre, nombre));
+    crear(tarjeta, 'strong', nombre);
+    crear(tarjeta, 'span', `${total} ${total === 1 ? 'juego' : 'juegos'}`, 'total');
+    for (const [rotulo, campo] of [['Plataformas', 'plataforma'], ['Géneros', 'genero']]) {
+      crear(tarjeta, 'em', rotulo);
+      for (const [valor, n] of mayores(contar(juegosEpoca, d => d[campo]), 3)) {
+        const linea = crear(tarjeta, 'span', '', 'linea');
+        crear(linea, 'span', valor);
+        crear(linea, 'span', n);
+      }
+    }
+    const [[anio, n]] = mayores(contar(juegosEpoca, d => d.jugado), 1);
+    crear(tarjeta, 'em', 'Año fuerte');
+    const linea = crear(tarjeta, 'span', '', 'linea');
+    crear(linea, 'span', anio);
+    crear(linea, 'span', n);
   }
   return caja;
 }
@@ -996,11 +1158,14 @@ function grafica(titulo, lista, clave, porCantidad) {
 function pintarStats(lista) {
   if (!lista.length) { $('stats').textContent = 'No hay partidas con esos filtros.'; return; }
   $('stats').replaceChildren(
-    grafica('Por plataforma', lista, d => d.plataforma, true),
-    grafica('Por género', lista, d => d.genero, true),
-    grafica('Por año jugado', lista.filter(d => d.jugado !== null), d => d.jugado, false),
-    grafica('Por década de lanzamiento', lista, d => d.lanzamiento === null ? 'Sin dato' : `${Math.floor(d.lanzamiento / 10) * 10}-${Math.floor(d.lanzamiento / 10) * 10 + 9}`, false)
+    graficaAnios(lista),
+    grafica('Por plataforma', lista, d => d.plataforma, true, 'fPlataforma'),
+    grafica('Por género', lista, d => d.genero, true, 'fGenero'),
+    grafica('Por década de lanzamiento', lista, d => d.decada, false, 'fDecada'),
+    historiaEpocas(lista)
   );
+  const columnas = $('stats').querySelector('.columnas');
+  if (columnas) columnas.scrollLeft = posAnios;
 }
 
 // Resumen de toda la base de datos: solo terminados, sin aplicar filtros
@@ -1060,6 +1225,8 @@ function pintarResumenGlobal() {
 }
 
 function pintar() {
+  $('fDecada').hidden = !$('fDecada').value;
+  $('fEpoca').hidden = !$('fEpoca').value;
   pintarResumenGlobal();
   const texto = normalizar($('buscar').value.trim());
   const todos = $('verPendientes').checked;
