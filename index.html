@@ -101,14 +101,9 @@
   #candidatos button { flex: 0 0 96px; padding: 4px; font: 12px system-ui, sans-serif; }
   #candidatos img { width: 100%; display: block; }
   /* Estado y progreso */
-  .casilla { display: flex; align-items: center; gap: 8px; padding: 8px 2px; cursor: pointer; }
-  .casilla input { width: 18px; height: 18px; margin: 0; accent-color: var(--amarillo); }
   .acciones { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-  .casillas { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 20px; }
-  .casilla:has(input:disabled) { opacity: .45; cursor: default; }
   @media (max-width: 700px) {
     .acciones { width: 100%; align-items: stretch; }
-    .casillas { justify-content: flex-start; }
   }
   progress { display: block; width: 90px; height: 8px; margin-top: 4px; border: 0; background: var(--borde); accent-color: var(--amarillo); }
   progress::-webkit-progress-bar { background: var(--borde); }
@@ -118,7 +113,7 @@
   main { max-width: 1320px; }
   header { flex-wrap: wrap; gap: 16px; }
   header > img { flex: none; }
-  #resumenGlobal { flex: 1 1 560px; min-width: 0; display: grid; grid-template-columns: minmax(110px, .8fr) repeat(3, minmax(0, 1.2fr)); gap: 8px; align-self: stretch; }
+  #resumenGlobal { flex: 1 1 560px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(92px, .7fr)) repeat(3, minmax(0, 1.2fr)); gap: 8px; align-self: stretch; }
   .dato { background: var(--panel); border: 2px solid var(--borde); border-top: 4px solid var(--amarillo); padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; }
   .dato h3 { margin: 0 0 4px; font: 13px 'Pixel', system-ui, sans-serif; color: var(--tenue); }
   .dato strong { font: 700 44px/1 'Pixel', system-ui, sans-serif; color: var(--amarillo); }
@@ -133,15 +128,25 @@
   .dato li button[aria-pressed="true"] span:last-child { color: var(--fondo); }
   .dato.total button { background: none; border: 0; box-shadow: none; padding: 0; }
   .dato.total button:hover { background: #4a2718; }
+  .dato.anio h3 { font: 700 13px system-ui, sans-serif; }
+  .dato.anio button { color: var(--crema); }
+  .dato.anio button:disabled { cursor: default; background: none; }
+  .dato.anio button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--naranja); }
+  .dato.anio .anterior span { font: 13px system-ui, sans-serif; color: var(--tenue); }
   .dato li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dato li span:last-child { color: var(--amarillo); font-variant-numeric: tabular-nums; }
   .acciones { margin-left: auto; }
+  /* Selector de qué juegos se ven */
+  .selectorVista { display: flex; align-items: center; gap: 8px; align-self: stretch; color: var(--tenue); }
+  .selectorVista select { flex: 1; min-width: 0; color: var(--crema); cursor: pointer; }
+  .compacto .selectorVista { font-size: 13px; }
+  .compacto .selectorVista select { padding: 1px 8px; }
   @media (min-width: 701px) {
     .acciones .botones { display: grid; grid-template-columns: repeat(3, auto); }
-    .casillas { gap: 0 14px; font-size: 14px; }
   }
   @media (max-width: 700px) {
     #resumenGlobal { flex-basis: 100%; grid-template-columns: 1fr 1fr; }
+    #resumenGlobal > .dato:last-child { grid-column: 1 / -1; }
   }
   /* Parte superior, filtros y títulos de columna fijos al bajar (ordenador) */
   @media (min-width: 701px) {
@@ -158,11 +163,12 @@
     .compacto .dato h3 { display: none; }
     .compacto .dato li button { font-size: 12px; line-height: 1.3; }
     .compacto .dato strong { font-size: 30px; }
+    .compacto .dato.anio h3 { display: block; margin: 0; font-size: 11px; }
+    .compacto .dato.anio strong { font-size: 22px; }
+    .compacto .dato.anio .anterior { display: none; }
     .compacto .acciones { gap: 2px; }
     .compacto .acciones .botones { gap: 5px; }
     .compacto .acciones button { padding: 1px 8px; font-size: 13px; }
-    .compacto .casilla { padding: 0 2px; font-size: 12px; }
-    .compacto .casilla input { width: 13px; height: 13px; }
   }
   /* Lista completa al pasar el ratón por un bloque del panel */
   .dato.desplegable { position: relative; }
@@ -211,6 +217,51 @@
   .epoca em { margin-top: 8px; font-style: normal; font-size: 12px; color: var(--tenue); }
   .epoca .linea { display: flex; justify-content: space-between; gap: 8px; }
   .epoca .linea span:last-child { color: var(--amarillo); }
+  /* Cifras destacadas y top 10 */
+  .cifras, .tops { grid-column: 1 / -1; display: grid; gap: 16px; min-width: 0; }
+  .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tops { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); align-items: start; }
+  @media (max-width: 700px) { .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+  #stats .cifra { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 12px 8px; text-align: center; background: var(--panel); border: 2px solid var(--borde); border-top: 4px solid var(--amarillo); box-shadow: none; transform: none; color: var(--crema); font-family: system-ui, sans-serif; }
+  #stats button.cifra:hover, #stats button.cifra:focus-visible { border-color: var(--naranja); }
+  .cifra .rotulo, .cifra .detalle { font-size: 13px; color: var(--tenue); overflow-wrap: anywhere; }
+  .cifra strong { font-size: 34px; line-height: 1.1; color: var(--amarillo); }
+  .nota-top { margin: -4px 0 8px; font-size: 13px; color: var(--tenue); }
+  .top { list-style: none; counter-reset: puesto; margin: 0; padding: 0; }
+  .top li { counter-increment: puesto; }
+  #stats .top button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; width: 100%; padding: 5px 4px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--borde); box-shadow: none; transform: none; color: var(--crema); font-family: system-ui, sans-serif; font-size: 14px; }
+  .top button::before { content: counter(puesto); color: var(--tenue); text-align: right; }
+  #stats .top button:hover, #stats .top button:focus-visible { background: #4a2718; }
+  .top .nombre { overflow-wrap: anywhere; }
+  .top .donde { font-size: 12px; color: var(--tenue); }
+  .top b { color: var(--amarillo); white-space: nowrap; }
+  /* Ficha a dos columnas: imágenes a la izquierda, datos a la derecha */
+  #ficha textarea { font: inherit; color: var(--crema); background: var(--fondo); border: 2px solid var(--borde); border-radius: 0; padding: 8px 10px; resize: vertical; min-height: 76px; }
+  /* Guardar y Cancelar siempre a la vista */
+  #ficha > .botones { position: sticky; bottom: -1em; margin-bottom: -1em; padding: 10px 0 1em; background: var(--panel); }
+  .cuerpo { display: flex; flex-direction: column; }
+  .cuerpo > * { min-width: 0; }
+  @media (min-width: 701px) {
+    #dialogo:has(#media img) { width: min(900px, 96vw); }
+    #dialogo:has(#media img) .cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+    #dialogo:has(#media img) .lado { grid-column: 1; grid-row: 1; }
+    #dialogo:has(#media img) .campos { grid-column: 2; grid-row: 1; }
+    #dialogo #media { grid-template-columns: minmax(0, 1fr); }
+    #dialogo #media .portada { width: auto; max-width: 100%; max-height: 380px; margin: 0 auto; }
+    #dialogo #media .capturas { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 700px) { #dialogo:has(#media img) .lado { order: -1; } }
+  /* Avisos flotantes */
+  #avisos { position: fixed; inset: auto 16px 16px auto; margin: 0; padding: 0; border: 0; background: transparent; color: var(--crema); overflow: visible; width: min(380px, calc(100vw - 32px)); }
+  #avisos:popover-open { display: flex; flex-direction: column; gap: 10px; }
+  .toast { display: flex; align-items: flex-start; gap: 10px; padding: 12px; background: var(--panel); border: 2px solid var(--amarillo); box-shadow: 5px 5px 0 #000; animation: entrar .2s ease-out; }
+  .toast.error { border-color: var(--rojo); }
+  .toast .icono { color: var(--amarillo); font-weight: 700; }
+  .toast.error .icono { color: var(--rojo); }
+  .toast .texto { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+  #avisos .toast button { background: transparent; border: 0; box-shadow: none; transform: none; padding: 0 4px; font: 20px/1 system-ui, sans-serif; color: var(--tenue); }
+  @keyframes entrar { from { opacity: 0; transform: translateY(12px); } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   /* Plataformas y géneros */
   #dialogoListas .pestanas button.activa { border-color: var(--amarillo); color: var(--amarillo); }
   #formNuevo { display: flex; gap: 8px; margin: 12px 0 4px; }
@@ -274,10 +325,17 @@
             </div>
           </div>
         </div>
-        <div class="casillas">
-          <label class="casilla"><input id="verPendientes" type="checkbox"> Mostrar no terminados</label>
-          <label class="casilla"><input id="soloPendientes" type="checkbox" disabled> Solo no terminados</label>
-        </div>
+        <label class="selectorVista">Ver:
+          <select id="verEstado">
+            <option value="terminado">Terminados</option>
+            <option value="porTerminar">Por terminar</option>
+            <option value="en_curso">· En curso</option>
+            <option value="pendiente">· Pendientes</option>
+            <option value="abandonado">· Abandonados</option>
+            <option value="sin_final">Sin final</option>
+            <option value="todo">Todo</option>
+          </select>
+        </label>
       </div>
     </header>
     <div id="filtros">
@@ -325,7 +383,8 @@
   <dialog id="dialogo">
     <form id="ficha">
       <h2 id="tituloFicha"></h2>
-      <div id="media"></div>
+      <div class="cuerpo">
+      <div class="campos">
       <label>Título <input id="eTitulo" list="listaTitulos" required autocomplete="off"></label>
       <div class="par">
         <label>Género <select id="eGenero" required></select></label>
@@ -339,10 +398,18 @@
           <option value="pendiente">Pendiente</option>
         </select></label>
         <label>Porcentaje <input id="ePorcentaje" type="number" min="0" max="100"></label>
-        <label>Nota (0-10) <input id="eNota" type="number" min="0" max="10"></label>
+        <label>Nota (0-10) <input id="eNota" type="number" min="0" max="10" step="0.5"></label>
       </div>
-      <button type="button" id="buscarCaratula" style="margin-bottom: 10px">Buscar carátula</button>
-      <div id="candidatos"></div>
+      <label id="cajaComentario">Comentarios
+        <textarea id="eComentario" rows="3" maxlength="4000" placeholder="Qué te pareció, recuerdos, dónde lo jugaste..."></textarea>
+      </label>
+      </div>
+      <div class="lado">
+        <div id="media"></div>
+        <button type="button" id="buscarCaratula" style="margin-bottom: 10px">Buscar carátula</button>
+        <div id="candidatos"></div>
+      </div>
+      </div>
       <div id="errorFicha" class="error"></div>
       <div class="botones" style="justify-content: flex-end; margin-top: 10px">
         <button type="button" id="borrar">Borrar</button>
@@ -367,6 +434,7 @@
       <button type="button" id="cerrarListas">Cerrar</button>
     </div>
   </dialog>
+  <div id="avisos" popover="manual" role="status" aria-live="polite"></div>
   <div id="vista" hidden></div>
   <datalist id="listaTitulos"></datalist>
   <datalist id="listaServicios"></datalist>
@@ -391,8 +459,39 @@ const FILTROS = [
 let enGaleria = false, propietario = false, db, datos = [], juegos = [], editando = null, elegida = null, orden = { col: 'titulo', asc: true };
 
 let listas = { generos: [], plataformas: [] }, tablaActiva = 'plataformas';
+// Estados que entran en cada opción del selector «Ver»
+const VISTAS = {
+  terminado: ['terminado'], porTerminar: ['en_curso', 'pendiente', 'abandonado'],
+  en_curso: ['en_curso'], pendiente: ['pendiente'], abandonado: ['abandonado'], sin_final: ['sin_final'],
+  todo: ['terminado', 'en_curso', 'abandonado', 'sin_final', 'pendiente']
+};
 const ESTADOS = { terminado: 'Terminado', en_curso: 'En curso', abandonado: 'Abandonado', sin_final: 'Sin final', pendiente: 'Pendiente' };
 const normalizar = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Aviso flotante. Los correctos se cierran solos; errores e informes esperan a que los cierres
+function aviso(texto, tipo = 'ok', fijo = tipo === 'error') {
+  const zona = $('avisos');
+  const caja = document.createElement('div');
+  caja.className = `toast ${tipo}`;
+  const crear = (etiqueta, contenido, clase) =>
+    caja.appendChild(Object.assign(document.createElement(etiqueta), { textContent: contenido, className: clase }));
+  crear('span', { ok: '✔', error: '✖', info: 'ℹ' }[tipo], 'icono');
+  const cuerpo = crear('span', texto, 'texto');
+  const cerrar = () => {
+    caja.remove();
+    if (!zona.children.length && zona.matches(':popover-open')) zona.hidePopover();
+  };
+  const boton = crear('button', '×', '');
+  boton.type = 'button';
+  boton.setAttribute('aria-label', 'Cerrar aviso');
+  boton.addEventListener('click', cerrar);
+  zona.append(caja);
+  // Se vuelve a abrir para que quede por encima de cualquier ventana
+  if (zona.matches(':popover-open')) zona.hidePopover();
+  zona.showPopover();
+  if (!fijo) setTimeout(cerrar, 4000);
+  return { texto: t => { cuerpo.textContent = t; }, cerrar };
+}
 
 function mostrar(vista, mensaje = '') {
   $('login').hidden = vista !== 'login';
@@ -421,7 +520,7 @@ async function cargar() {
     document.body.classList.toggle('lectura', !propietario);
     const [partidas, listaJuegos, generos, plataformas] = await Promise.all([
       leerTodo('partidas', 'id, juego_id, plataforma_id, anio_jugado, servicio, estado, porcentaje, nota'),
-      leerTodo('juegos', 'id, titulo, genero_id, anio_lanzamiento, portada, capturas, igdb_id, nota_web, nota_web_tipo, nota_web_votos'),
+      leerTodo('juegos', 'id, titulo, genero_id, anio_lanzamiento, portada, capturas, igdb_id, nota_web, nota_web_tipo, nota_web_votos, comentario'),
       leerTodo('generos', 'id, nombre'),
       leerTodo('plataformas', 'id, nombre')
     ]);
@@ -436,6 +535,7 @@ async function cargar() {
         titulo: juego.titulo,
         portada: juego.portada,
         web: juego.nota_web,
+        comentario: juego.comentario,
         webTipo: juego.nota_web_tipo,
         webVotos: juego.nota_web_votos,
         capturas: juego.capturas ?? [],
@@ -484,13 +584,16 @@ function abrirFicha(d = null) {
     const valores = {
       eTitulo: d.titulo, eGenero: d.generoId, eLanzamiento: d.lanzamiento, ePlataforma: d.plataformaId,
       eJugado: d.jugado, eServicio: d.servicio, eNota: d.nota,
-      eEstado: d.estadoId, ePorcentaje: d.porcentaje
+      eEstado: d.estadoId, ePorcentaje: d.porcentaje, eComentario: d.comentario
     };
     for (const [id, v] of Object.entries(valores)) $(id).value = v ?? '';
   } else {
     $('eJugado').value = new Date().getFullYear();
   }
   ajustarPorcentaje();
+  // En modo consulta no se escribe, y sin comentario no se muestra el campo
+  $('eComentario').readOnly = !propietario;
+  $('cajaComentario').hidden = !propietario && !d?.comentario;
   for (const id of ['eTitulo', 'eGenero', 'eLanzamiento', 'ePlataforma', 'eServicio', 'eEstado', 'eNota']) $(id).disabled = !propietario;
   if (!propietario) {
     $('eJugado').disabled = $('ePorcentaje').disabled = true;
@@ -528,6 +631,9 @@ async function guardar() {
   const juego = { titulo, genero_id: numero('eGenero'), anio_lanzamiento: numero('eLanzamiento') };
 
   if (elegida) Object.assign(juego, datosIGDB(elegida));
+  // Al añadir otra partida, un campo vacío no borra el comentario que ya hubiera
+  const comentario = $('eComentario').value.trim();
+  if (editando || comentario) juego.comentario = comentario || null;
 
   let juegoId;
   const existente = buscarJuego(titulo);
@@ -568,12 +674,13 @@ async function borrar() {
   if (!data.length) await exigir(db.from('juegos').delete().eq('id', editando.juegoId));
 }
 
-async function ejecutar(accion) {
+async function ejecutar(accion, hecho) {
   $('errorFicha').textContent = '';
   $('guardar').disabled = $('borrar').disabled = true;
   try {
     await accion();
     $('dialogo').close();
+    aviso(hecho);
     await cargar();
   } catch (error) {
     $('errorFicha').textContent = error.message;
@@ -612,10 +719,10 @@ function pintarListas() {
     renombrar.addEventListener('click', () => {
       const nombre = prompt(`Nuevo nombre para "${x.nombre}":`, x.nombre)?.trim();
       if (nombre === undefined || nombre === x.nombre) return;
-      cambiarLista(() => exigir(db.from(tablaActiva).update({ nombre: validarNombre(nombre, x.id) }).eq('id', x.id)));
+      cambiarLista(() => exigir(db.from(tablaActiva).update({ nombre: validarNombre(nombre, x.id) }).eq('id', x.id)), `Renombrado: ${x.nombre} → ${nombre}`);
     });
     borrarBoton.addEventListener('click', () => {
-      if (confirm(`¿Borrar "${x.nombre}"?`)) cambiarLista(() => exigir(db.from(tablaActiva).delete().eq('id', x.id)));
+      if (confirm(`¿Borrar "${x.nombre}"?`)) cambiarLista(() => exigir(db.from(tablaActiva).delete().eq('id', x.id)), `Borrado: ${x.nombre}`);
     });
     const li = document.createElement('li');
     li.append(crear('span', x.nombre, 'nombre'), crear('span', `${total} ${total === 1 ? 'juego' : 'juegos'}`, 'usos'), renombrar, borrarBoton);
@@ -623,13 +730,14 @@ function pintarListas() {
   }));
 }
 
-async function cambiarLista(accion) {
+async function cambiarLista(accion, hecho) {
   $('errorListas').textContent = '';
   const botones = () => $('dialogoListas').querySelectorAll('button');
   botones().forEach(b => b.disabled = true);
   let bien = false;
   try {
     await accion();
+    aviso(hecho);
     await cargar();
     bien = true;
   } catch (error) {
@@ -642,14 +750,14 @@ async function cambiarLista(accion) {
 
 // Copia de seguridad: todas las partidas (ignora los filtros), en formato para Excel en español
 function exportarCSV() {
-  if (!datos.length) { $('estado').textContent = 'No hay datos que exportar.'; return; }
+  if (!datos.length) { aviso('No hay datos que exportar.', 'info'); return; }
   const columnas = [
     ['Título', 'titulo'], ['Plataforma', 'plataforma'], ['Género', 'genero'], ['Año jugado', 'jugado'],
     ['Año lanzamiento', 'lanzamiento'], ['Servicio', 'servicio'], ['Estado', 'estado'], ['Porcentaje', 'porcentaje'], ['Mi nota', 'nota'],
-    ['Nota web (0-100)', 'web'], ['Tipo nota web', 'webTipo']
+    ['Nota web (0-100)', 'web'], ['Tipo nota web', 'webTipo'], ['Comentarios', 'comentario']
   ];
   const celda = v => {
-    const t = String(v ?? '');
+    const t = typeof v === 'number' ? formatoNota(v) : String(v ?? '');
     return /[;"\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   };
   const filas = [...datos]
@@ -664,6 +772,7 @@ function exportarCSV() {
   enlace.download = `videojuegos_${fecha}.csv`;
   enlace.click();
   setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  aviso(`CSV exportado: ${datos.length} partidas.`);
 }
 
 function nodosImagenes(j) {
@@ -712,7 +821,7 @@ function nodosDatos(d) {
     linea(d.titulo, 'h3'),
     linea([d.plataforma, d.genero, d.servicio].filter(Boolean).join(' · ')),
     linea([d.jugado && `Jugado ${d.jugado}`, d.lanzamiento && `Salió ${d.lanzamiento}`].filter(Boolean).join(' · ')),
-    linea([estado, d.nota != null && `Mi nota: ${d.nota}`, d.web != null && `Web: ${textoNota(d)}`].filter(Boolean).join(' · '))
+    linea([estado, d.nota != null && `Mi nota: ${formatoNota(d.nota)}`, d.web != null && `Web: ${textoNota(d)}`].filter(Boolean).join(' · '))
   ];
   if (d.capturas.length) {
     const capturas = document.createElement('div');
@@ -768,15 +877,17 @@ const datosIGDB = j => ({
 });
 
 // Las notas van de 0 a 100; se muestran de 0 a 10 para compararlas con la tuya
+// Mis notas admiten medios puntos y se escriben con coma
+const formatoNota = n => String(n).replace('.', ',');
 const textoNota = d => d.web == null ? '—' : `${(d.web / 10).toFixed(1).replace('.', ',')} ${d.webTipo}`;
 
 async function actualizarNotas() {
   const conocidos = juegos.filter(j => j.igdb_id);
-  if (!conocidos.length) { alert('Primero busca las carátulas.'); return; }
+  if (!conocidos.length) { aviso('Primero busca las carátulas.', 'info'); return; }
   $('notas').disabled = true;
-  let puestas = 0, mensaje;
+  let puestas = 0, mensaje, tipo = 'ok';
+  const progreso = aviso('Consultando notas...', 'info', true);
   try {
-    $('estado').textContent = 'Consultando notas...';
     const notas = {};
     for (let i = 0; i < conocidos.length; i += 500) {
       const ids = conocidos.slice(i, i + 500).map(j => j.igdb_id);
@@ -785,17 +896,19 @@ async function actualizarNotas() {
     for (const [i, juego] of conocidos.entries()) {
       const nota = notas[juego.igdb_id];
       if (!nota || nota.nota_web === null) continue;
-      $('estado').textContent = `Guardando notas: ${i + 1} de ${conocidos.length}...`;
+      progreso.texto(`Guardando notas: ${i + 1} de ${conocidos.length}...`);
       await exigir(db.from('juegos').update(nota).eq('id', juego.id));
       puestas++;
     }
     mensaje = `Notas guardadas: ${puestas}. Sin nota o sin ficha: ${juegos.length - puestas}.`;
   } catch (error) {
     mensaje = 'Error con las notas: ' + error.message;
+    tipo = 'error';
   }
   $('notas').disabled = false;
   await cargar();
-  $('estado').textContent = mensaje;
+  progreso.cerrar();
+  aviso(mensaje, tipo);
 }
 
 async function buscarCaratula() {
@@ -826,13 +939,14 @@ async function buscarCaratula() {
 // Completa todos los juegos que aún no tienen carátula
 async function completarCaratulas() {
   const pendientes = juegos.filter(j => !j.portada);
-  if (!pendientes.length) { alert('Todos los juegos tienen carátula.'); return; }
+  if (!pendientes.length) { aviso('Todos los juegos tienen carátula.', 'info'); return; }
   if (!confirm(`Se van a buscar ${pendientes.length} carátulas. Puede tardar unos minutos.`)) return;
   $('completar').disabled = true;
   const sinResultado = [], dudosos = [];
   let fallo = '';
+  const progreso = aviso('Buscando carátulas...', 'info', true);
   for (const [i, juego] of pendientes.entries()) {
-    $('estado').textContent = `Buscando carátulas: ${i + 1} de ${pendientes.length}...`;
+    progreso.texto(`Buscando carátulas: ${i + 1} de ${pendientes.length}...`);
     try {
       const [mejor] = await buscarIGDB(juego.titulo, juego.anio_lanzamiento);
       if (!mejor) { sinResultado.push(juego.titulo); continue; }
@@ -851,7 +965,8 @@ async function completarCaratulas() {
     dudosos.length && `Revisa estos (el nombre no coincide exactamente): ${dudosos.join(', ')}`,
     sinResultado.length && `Sin resultado: ${sinResultado.join(', ')}`
   ].filter(Boolean);
-  $('estado').textContent = informe.join(' | ') || 'Carátulas completadas.';
+  progreso.cerrar();
+  aviso(informe.join('\n') || 'Carátulas completadas.', fallo ? 'error' : 'ok', informe.length > 0);
 }
 
 // Lee un CSV (separado por ; o ,) respetando las comillas
@@ -887,7 +1002,7 @@ function analizarCSV(texto) {
     titulo: columna('titulo'), plataforma: columna('plataforma'), genero: columna('genero'),
     jugado: columna('anojugado', 'ano'), lanzamiento: columna('anolanzamiento'), servicio: columna('servicio'),
     estado: columna('estado'), porcentaje: columna('porcentaje'), nota: columna('minota', 'nota'),
-    web: columna('notaweb0100'), webTipo: columna('tiponotaweb')
+    web: columna('notaweb0100'), webTipo: columna('tiponotaweb'), comentario: columna('comentarios', 'comentario')
   };
   if (col.titulo < 0 || col.plataforma < 0 || col.genero < 0) throw new Error('El archivo necesita las columnas Título, Plataforma y Género.');
 
@@ -907,6 +1022,13 @@ function analizarCSV(texto) {
         if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${nombre} no válido`);
         return n;
       };
+      // Mi nota: de 0 a 10 en medios puntos, con coma o con punto
+      const notaPropia = () => {
+        if (valor('nota') === '') return null;
+        const n = Number(valor('nota').replace(',', '.'));
+        if (!(n >= 0 && n <= 10 && Number.isInteger(n * 2))) throw new Error('nota no válida');
+        return n;
+      };
       const plataforma = valor('plataforma'), genero = valor('genero');
       if (!plataforma || !genero) throw new Error('falta plataforma o género');
       let estado = valor('estado') ? Object.keys(ESTADOS).find(k => clave(ESTADOS[k]) === clave(valor('estado'))) : 'terminado';
@@ -923,7 +1045,8 @@ function analizarCSV(texto) {
         webTipo: web === null ? null : valor('webTipo') || null,
         lanzamiento: entero('lanzamiento', 1950, 2100, 'año de lanzamiento'),
         servicio: valor('servicio') || null,
-        nota: entero('nota', 0, 10, 'nota')
+        comentario: valor('comentario') || null,
+        nota: notaPropia()
       };
       const id = identidad(titulo, plataforma, jugado);
       if (vistas.has(id)) { repetidas++; return; }
@@ -958,7 +1081,7 @@ async function importarCSV(archivo) {
       nuevosGeneros.length && `Géneros NUEVOS que se crearán: ${nuevosGeneros.join(', ')}`,
       nuevasPlataformas.length && `Plataformas NUEVAS que se crearán: ${nuevasPlataformas.join(', ')}`
     ].filter(Boolean).join('\n');
-    if (!nuevas.length) { alert(`No hay nada que importar.\n\n${resumen}`); return; }
+    if (!nuevas.length) { aviso(`No hay nada que importar.\n${resumen}`, 'info', true); return; }
     if (!confirm(`${resumen}\n\n¿Importar?`)) return;
 
     const insertar = async (tabla, filas) => {
@@ -978,7 +1101,7 @@ async function importarCSV(archivo) {
     }
     juegos.push(...await insertar('juegos', [...porCrear.values()].map(p => ({
       titulo: p.titulo, genero_id: idDe(generos, p.genero), anio_lanzamiento: p.lanzamiento,
-      nota_web: p.web, nota_web_tipo: p.webTipo
+      nota_web: p.web, nota_web_tipo: p.webTipo, comentario: p.comentario
     }))));
     await insertar('partidas', nuevas.map(p => ({
       juego_id: buscarJuego(p.titulo).id, plataforma_id: idDe(plataformas, p.plataforma),
@@ -986,10 +1109,10 @@ async function importarCSV(archivo) {
       terminado: p.estado === 'terminado', nota: p.nota
     })));
     await cargar();
-    alert(`Importadas ${nuevas.length} partidas.${porCrear.size ? ' Usa «Carátulas» para completar los juegos nuevos.' : ''}`);
+    aviso(`Importadas ${nuevas.length} partidas.${porCrear.size ? ' Usa «Carátulas» para completar los juegos nuevos.' : ''}`, 'ok', porCrear.size > 0);
   } catch (error) {
     await cargar();
-    alert('No se ha podido importar: ' + error.message);
+    aviso('No se ha podido importar: ' + error.message, 'error');
   }
 }
 
@@ -1155,14 +1278,87 @@ function historiaEpocas(lista) {
   return caja;
 }
 
+const elemento = (padre, etiqueta, texto = '', clase = '') =>
+  padre.appendChild(Object.assign(document.createElement(etiqueta), { textContent: texto, className: clase }));
+
+// Cifras destacadas de lo que se está viendo (respetan los filtros)
+function cifrasDestacadas(lista) {
+  const zona = document.createElement('div');
+  zona.className = 'cifras';
+  const cifra = (rotulo, valor, detalle, alPulsar) => {
+    const caja = elemento(zona, alPulsar ? 'button' : 'div', '', 'cifra');
+    if (alPulsar) { caja.type = 'button'; caja.addEventListener('click', alPulsar); }
+    elemento(caja, 'span', rotulo, 'rotulo');
+    elemento(caja, 'strong', valor);
+    elemento(caja, 'span', detalle, 'detalle');
+  };
+  const conAnio = lista.filter(d => d.jugado !== null);
+  const porAnio = [...contar(conAnio, d => d.jugado)];
+  const maximo = Math.max(0, ...porAnio.map(([, n]) => n));
+  const records = porAnio.filter(([, n]) => n === maximo).map(([a]) => a).sort((a, b) => b - a);
+  cifra('Año récord', records[0] ?? '—',
+    maximo ? `${maximo} ${maximo === 1 ? 'juego' : 'juegos'}` + (records.length > 1 ? ` · empatado con ${records.length - 1} más` : '') : '');
+  cifra('Media por año', porAnio.length ? (conAnio.length / porAnio.length).toFixed(1).replace('.', ',') : '—',
+    porAnio.length ? `en ${porAnio.length} ${porAnio.length === 1 ? 'año' : 'años'} con juegos` : '');
+  cifra('Plataformas distintas', new Set(lista.map(d => d.plataforma)).size, ((n) => `${n} ${n === 1 ? 'género distinto' : 'géneros distintos'}`)(new Set(lista.map(d => d.genero)).size));
+
+  const conLanzamiento = lista.filter(d => d.lanzamiento !== null)
+    .sort((a, b) => a.lanzamiento - b.lanzamiento || a.titulo.localeCompare(b.titulo, 'es'));
+  const viejo = conLanzamiento[0];
+  cifra('Juego más antiguo', viejo?.lanzamiento ?? '—', viejo ? viejo.titulo : 'Sin años de lanzamiento',
+    viejo && (() => abrirFicha(viejo)));
+  return zona;
+}
+
+function topDiez(titulo, subtitulo, lista, campo, formato, vacio) {
+  const caja = document.createElement('section');
+  caja.className = 'grafica';
+  elemento(caja, 'h2', titulo);
+  if (subtitulo) elemento(caja, 'p', subtitulo, 'nota-top');
+
+  const vistos = new Set();
+  const mejores = lista.filter(d => d[campo] != null)
+    .sort((a, b) => b[campo] - a[campo] || a.titulo.localeCompare(b.titulo, 'es'))
+    .filter(d => !vistos.has(d.juegoId) && vistos.add(d.juegoId)) // un juego solo sale una vez
+    .slice(0, 10);
+  if (!mejores.length) { elemento(caja, 'p', vacio, 'nota-top'); return caja; }
+
+  const ol = elemento(caja, 'ol', '', 'top');
+  for (const d of mejores) {
+    const boton = elemento(elemento(ol, 'li'), 'button');
+    boton.type = 'button';
+    elemento(boton, 'span', d.titulo, 'nombre');
+    elemento(boton, 'span', d.plataforma, 'donde');
+    elemento(boton, 'b', formato(d));
+    conVistaPrevia(boton, () => d.portada ? nodosImagenes(d) : null);
+    boton.addEventListener('click', () => abrirFicha(d));
+  }
+  return caja;
+}
+
+function tops(lista) {
+  const zona = document.createElement('div');
+  zona.className = 'tops';
+  zona.append(
+    topDiez('Top 10: mis notas', 'Con empate, por orden alfabético', lista, 'nota', d => formatoNota(d.nota),
+      'Todavía no has puesto nota a estos juegos. Abre uno y rellena «Nota».'),
+    // Con muy pocas valoraciones la media no es fiable
+    topDiez('Top 10: nota web', 'Mínimo 3 valoraciones', lista.filter(d => d.webVotos == null || d.webVotos >= 3), 'web', textoNota,
+      'Estos juegos no tienen nota web. Usa Herramientas → Notas web.')
+  );
+  return zona;
+}
+
 function pintarStats(lista) {
   if (!lista.length) { $('stats').textContent = 'No hay partidas con esos filtros.'; return; }
   $('stats').replaceChildren(
+    cifrasDestacadas(lista),
     graficaAnios(lista),
     grafica('Por plataforma', lista, d => d.plataforma, true, 'fPlataforma'),
     grafica('Por género', lista, d => d.genero, true, 'fGenero'),
     grafica('Por década de lanzamiento', lista, d => d.decada, false, 'fDecada'),
-    historiaEpocas(lista)
+    historiaEpocas(lista),
+    tops(lista)
   );
   const columnas = $('stats').querySelector('.columnas');
   if (columnas) columnas.scrollLeft = posAnios;
@@ -1221,22 +1417,57 @@ function pintarResumenGlobal() {
   todos.title = 'Quitar todos los filtros';
   todos.appendChild(document.createElement('strong')).textContent = new Set(terminadas.map(d => d.juegoId)).size;
   todos.addEventListener('click', () => { $('limpiar').click(); scrollTo(0, 0); });
-  $('resumenGlobal').replaceChildren(total, top('Top géneros', 'genero'), top('Top plataformas', 'plataforma'), top('Top años', 'jugado'));
+  // Terminados en el año en curso (se detecta solo) y, debajo, en el anterior como referencia
+  const actual = new Date().getFullYear();
+  const delAnio = anio => new Set(terminadas.filter(d => d.jugado === anio).map(d => d.juegoId)).size;
+  const esteAnio = bloque(`En ${actual}`, 'total anio');
+  const botonAnio = (anio, etiqueta, texto, clase = '') => {
+    const boton = esteAnio.appendChild(document.createElement('button'));
+    const activo = $('fAnio').value === String(anio);
+    boton.type = 'button';
+    boton.className = clase;
+    boton.disabled = !delAnio(anio);
+    boton.setAttribute('aria-pressed', activo);
+    boton.title = boton.disabled ? `Nada terminado en ${anio} todavía` : activo ? 'Quitar filtro' : `Filtrar por ${anio}`;
+    boton.appendChild(document.createElement(etiqueta)).textContent = texto;
+    boton.addEventListener('click', () => {
+      $('fAnio').value = activo ? '' : String(anio);
+      pintar();
+      scrollTo(0, 0);
+    });
+  };
+  botonAnio(actual, 'strong', delAnio(actual));
+  botonAnio(actual - 1, 'span', `En ${actual - 1}: ${delAnio(actual - 1)}`, 'anterior');
+
+  $('resumenGlobal').replaceChildren(total, esteAnio, top('Top géneros', 'genero'), top('Top plataformas', 'plataforma'), top('Top años', 'jugado'));
+}
+
+// Cuenta los juegos de cada opción y limita el filtro de estado a los que se están viendo
+function ajustarVista() {
+  const vista = $('verEstado').value;
+  for (const opcion of $('verEstado').options) {
+    const total = datos.filter(d => VISTAS[opcion.value].includes(d.estadoId)).length;
+    opcion.textContent = `${opcion.textContent.replace(/ \(\d+\)$/, '')} (${total})`;
+  }
+  // El filtro de estado solo aporta cuando la vista mezcla varios estados
+  const estados = VISTAS[vista].map(e => ESTADOS[e]), filtro = $('fEstado');
+  for (const opcion of filtro.options) opcion.hidden = opcion.disabled = !!opcion.value && !estados.includes(opcion.value);
+  filtro.hidden = estados.length === 1;
+  if (filtro.hidden || (filtro.value && !estados.includes(filtro.value))) filtro.value = '';
 }
 
 function pintar() {
+  ajustarVista();
   $('fDecada').hidden = !$('fDecada').value;
   $('fEpoca').hidden = !$('fEpoca').value;
   pintarResumenGlobal();
   const texto = normalizar($('buscar').value.trim());
-  const todos = $('verPendientes').checked;
   const coinciden = datos.filter(d =>
     normalizar(d.titulo).includes(texto) &&
     FILTROS.every(([id, campo]) => !$(id).value || String(d[campo]) === $(id).value));
-  const solo = todos && $('soloPendientes').checked;
-  const lista = !todos ? coinciden.filter(d => d.estadoId === 'terminado')
-    : solo ? coinciden.filter(d => d.estadoId !== 'terminado') : coinciden;
-  const ocultas = todos ? 0 : coinciden.length - lista.length;
+  const vista = $('verEstado').value;
+  const lista = coinciden.filter(d => VISTAS[vista].includes(d.estadoId));
+  const ocultas = vista === 'terminado' ? coinciden.length - lista.length : 0;
 
   const { col, asc } = orden;
   lista.sort((a, b) => {
@@ -1254,7 +1485,8 @@ function pintar() {
     tr.addEventListener('keydown', e => { if (e.key === 'Enter') abrirFicha(d); });
     for (const campo of ['titulo', 'plataforma', 'genero', 'jugado', 'lanzamiento', 'servicio', 'estado', 'nota', 'web']) {
       const td = tr.insertCell();
-      td.textContent = campo === 'web' ? textoNota(d) : d[campo] ?? '—';
+      td.textContent = campo === 'web' ? textoNota(d)
+        : campo === 'nota' && d.nota != null ? formatoNota(d.nota) : d[campo] ?? '—';
       if (campo === 'web' && d.webVotos) td.title = `Media de ${d.webVotos} valoraciones`;
       td.dataset.campo = campo;
       const etiqueta = { jugado: 'Jugado', lanzamiento: 'Salió',  nota: 'Mi nota:', web: 'Web:' }[campo];
@@ -1302,24 +1534,15 @@ function iniciar() {
   $('ePorcentaje').addEventListener('change', () => {
     if ($('ePorcentaje').value === '100') { $('eEstado').value = 'terminado'; ajustarPorcentaje(); }
   });
-  // La casilla se recuerda en este navegador
-  try { $('verPendientes').checked = localStorage.getItem('verPendientes') === '1'; } catch {}
-  $('verPendientes').addEventListener('change', () => {
-    try { localStorage.setItem('verPendientes', $('verPendientes').checked ? '1' : '0'); } catch {}
-    ajustarCasillas();
+  // La vista de estados elegida se recuerda en este navegador
+  try {
+    const guardada = localStorage.getItem('verEstado');
+    if (guardada in VISTAS) $('verEstado').value = guardada;
+  } catch {}
+  $('verEstado').addEventListener('change', () => {
+    try { localStorage.setItem('verEstado', $('verEstado').value); } catch {}
     pintar();
   });
-  // "Solo no terminados" solo se puede usar si se muestran los no terminados
-  const ajustarCasillas = () => {
-    const activo = $('verPendientes').checked;
-    $('soloPendientes').disabled = !activo;
-    if (!activo) $('soloPendientes').checked = false;
-    // El filtro por estado solo tiene sentido con los no terminados a la vista
-    $('fEstado').hidden = !activo;
-    if (!activo) $('fEstado').value = '';
-  };
-  ajustarCasillas();
-  $('soloPendientes').addEventListener('change', pintar);
   // Los títulos de columna se colocan justo debajo de la parte fija, mida lo que mida
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--altoFijo', $('fijo').offsetHeight + 'px');
@@ -1360,7 +1583,7 @@ function iniciar() {
   $('formNuevo').addEventListener('submit', async e => {
     e.preventDefault();
     const nombre = $('nombreNuevo').value.trim();
-    const creado = await cambiarLista(() => exigir(db.from(tablaActiva).insert({ nombre: validarNombre(nombre) })));
+    const creado = await cambiarLista(() => exigir(db.from(tablaActiva).insert({ nombre: validarNombre(nombre) })), `Añadido: ${nombre}`);
     if (creado) $('nombreNuevo').value = '';
   });
   $('cerrarListas').addEventListener('click', () => $('dialogoListas').close());
@@ -1384,14 +1607,14 @@ function iniciar() {
   $('exportar').addEventListener('click', exportarCSV);
   $('nuevo').addEventListener('click', () => abrirFicha());
   $('cancelar').addEventListener('click', () => $('dialogo').close());
-  $('ficha').addEventListener('submit', e => { e.preventDefault(); if (propietario) ejecutar(guardar); });
+  $('ficha').addEventListener('submit', e => { e.preventDefault(); if (propietario) ejecutar(guardar, `${editando ? 'Guardado' : 'Añadido'}: ${$('eTitulo').value.trim()}`); });
   $('borrar').addEventListener('click', () => {
-    if (confirm(`¿Borrar la partida de "${editando.titulo}"?`)) ejecutar(borrar);
+    if (confirm(`¿Borrar la partida de "${editando.titulo}"?`)) ejecutar(borrar, `Partida borrada: ${editando.titulo}`);
   });
   // Al añadir un título que ya existe, rellena género y lanzamiento
   $('eTitulo').addEventListener('change', () => {
     const j = !editando && buscarJuego($('eTitulo').value.trim());
-    if (j) { $('eGenero').value = j.genero_id; $('eLanzamiento').value = j.anio_lanzamiento ?? ''; }
+    if (j) { $('eGenero').value = j.genero_id; $('eLanzamiento').value = j.anio_lanzamiento ?? ''; $('eComentario').value = j.comentario ?? ''; }
   });
   $('buscar').addEventListener('input', pintar);
   FILTROS.forEach(([id]) => $(id).addEventListener('change', pintar));
