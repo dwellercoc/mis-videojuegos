@@ -180,8 +180,18 @@
     #menu { left: 0; }
   }
   /* Usuario de solo consulta */
-  .lectura :is(#nuevo, #importar, #completar, #notas, #guardar, #borrar, #buscarCaratula) { display: none !important; }
+  .lectura :is(#nuevo, #importar, #completar, #notas, #gestionar, #guardar, #borrar, #buscarCaratula) { display: none !important; }
   .lectura #ficha :disabled { opacity: 1; cursor: default; }
+  /* Plataformas y géneros */
+  #dialogoListas .pestanas button.activa { border-color: var(--amarillo); color: var(--amarillo); }
+  #formNuevo { display: flex; gap: 8px; margin: 12px 0 4px; }
+  #nombreNuevo { flex: 1; min-width: 0; }
+  #lista { list-style: none; margin: 8px 0; padding: 0; max-height: min(360px, 45vh); overflow-y: auto; }
+  #lista li { display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 0; border-bottom: 1px solid var(--borde); }
+  #lista .nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #lista .usos { color: var(--tenue); font-size: 13px; white-space: nowrap; }
+  #lista button { padding: 4px 8px; font-size: 13px; }
+  #lista button:disabled { opacity: .35; cursor: default; box-shadow: none; }
   /* Galería de carátulas */
   #fOrden.visible { display: block; }
   /* Que los filtros quepan en una sola línea */
@@ -227,6 +237,7 @@
             <div id="menu" hidden>
               <button id="completar">Carátulas</button>
               <button id="notas">Notas web</button>
+              <button id="gestionar">Plataformas y géneros</button>
               <button id="exportar">Exportar CSV</button>
               <button id="importar">Importar CSV</button>
               <input id="archivoCSV" type="file" accept=".csv,text/csv" hidden>
@@ -309,6 +320,22 @@
       </div>
     </form>
   </dialog>
+  <dialog id="dialogoListas">
+    <h2>Plataformas y géneros</h2>
+    <div class="botones pestanas">
+      <button type="button" data-tabla="plataformas">Plataformas</button>
+      <button type="button" data-tabla="generos">Géneros</button>
+    </div>
+    <form id="formNuevo">
+      <input id="nombreNuevo" required autocomplete="off" aria-label="Nombre nuevo">
+      <button class="principal">Añadir</button>
+    </form>
+    <div id="errorListas" class="error" role="alert"></div>
+    <ul id="lista"></ul>
+    <div class="botones" style="justify-content: flex-end">
+      <button type="button" id="cerrarListas">Cerrar</button>
+    </div>
+  </dialog>
   <div id="vista" hidden></div>
   <datalist id="listaTitulos"></datalist>
   <datalist id="listaServicios"></datalist>
@@ -330,6 +357,7 @@ const FILTROS = [
 ];
 let enGaleria = false, propietario = false, db, datos = [], juegos = [], editando = null, elegida = null, orden = { col: 'titulo', asc: true };
 
+let listas = { generos: [], plataformas: [] }, tablaActiva = 'plataformas';
 const ESTADOS = { terminado: 'Terminado', en_curso: 'En curso', abandonado: 'Abandonado', sin_final: 'Sin final', pendiente: 'Pendiente' };
 const normalizar = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -365,6 +393,7 @@ async function cargar() {
       leerTodo('plataformas', 'id, nombre')
     ]);
     juegos = listaJuegos;
+    listas = { generos, plataformas };
     const porId = lista => new Map(lista.map(x => [x.id, x]));
     const j = porId(juegos), g = porId(generos), p = porId(plataformas);
     datos = partidas.map(x => {
@@ -515,6 +544,65 @@ async function ejecutar(accion) {
     $('errorFicha').textContent = error.message;
   }
   $('guardar').disabled = $('borrar').disabled = false;
+}
+
+// Gestión de plataformas y géneros
+const usos = (tabla, id) => tabla === 'generos'
+  ? juegos.filter(j => j.genero_id === id).length
+  : datos.filter(d => d.plataformaId === id).length;
+
+// Evita duplicados que solo cambian en mayúsculas, acentos o espacios
+function validarNombre(nombre, actualId) {
+  if (!clave(nombre)) throw new Error('Escribe un nombre.');
+  const igual = listas[tablaActiva].find(x => x.id !== actualId && clave(x.nombre) === clave(nombre));
+  if (igual) throw new Error(`Ya existe "${igual.nombre}".`);
+  return nombre;
+}
+
+function pintarListas() {
+  const esGenero = tablaActiva === 'generos';
+  document.querySelectorAll('.pestanas button').forEach(b => {
+    b.classList.toggle('activa', b.dataset.tabla === tablaActiva);
+    b.setAttribute('aria-pressed', b.dataset.tabla === tablaActiva);
+  });
+  $('nombreNuevo').placeholder = esGenero ? 'Nuevo género' : 'Nueva plataforma';
+  const crear = (etiqueta, texto, clase) => Object.assign(document.createElement(etiqueta), { textContent: texto, className: clase });
+  $('lista').replaceChildren(...[...listas[tablaActiva]].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true })).map(x => {
+    const total = usos(tablaActiva, x.id);
+    const renombrar = crear('button', 'Renombrar', '');
+    const borrarBoton = crear('button', 'Borrar', '');
+    renombrar.type = borrarBoton.type = 'button';
+    borrarBoton.disabled = total > 0;
+    borrarBoton.title = total > 0 ? 'No se puede borrar: tiene juegos' : '';
+    renombrar.addEventListener('click', () => {
+      const nombre = prompt(`Nuevo nombre para "${x.nombre}":`, x.nombre)?.trim();
+      if (nombre === undefined || nombre === x.nombre) return;
+      cambiarLista(() => exigir(db.from(tablaActiva).update({ nombre: validarNombre(nombre, x.id) }).eq('id', x.id)));
+    });
+    borrarBoton.addEventListener('click', () => {
+      if (confirm(`¿Borrar "${x.nombre}"?`)) cambiarLista(() => exigir(db.from(tablaActiva).delete().eq('id', x.id)));
+    });
+    const li = document.createElement('li');
+    li.append(crear('span', x.nombre, 'nombre'), crear('span', `${total} ${total === 1 ? 'juego' : 'juegos'}`, 'usos'), renombrar, borrarBoton);
+    return li;
+  }));
+}
+
+async function cambiarLista(accion) {
+  $('errorListas').textContent = '';
+  const botones = () => $('dialogoListas').querySelectorAll('button');
+  botones().forEach(b => b.disabled = true);
+  let bien = false;
+  try {
+    await accion();
+    await cargar();
+    bien = true;
+  } catch (error) {
+    $('errorListas').textContent = error.message;
+  }
+  botones().forEach(b => b.disabled = false);
+  pintarListas();
+  return bien;
 }
 
 // Copia de seguridad: todas las partidas (ignora los filtros), en formato para Excel en español
@@ -1090,6 +1178,25 @@ function iniciar() {
     mostrarVistas(false);
   });
   $('notas').addEventListener('click', actualizarNotas);
+  $('gestionar').addEventListener('click', () => {
+    $('errorListas').textContent = '';
+    $('nombreNuevo').value = '';
+    pintarListas();
+    $('dialogoListas').showModal();
+  });
+  document.querySelectorAll('.pestanas button').forEach(b => b.addEventListener('click', () => {
+    tablaActiva = b.dataset.tabla;
+    $('errorListas').textContent = '';
+    $('nombreNuevo').value = '';
+    pintarListas();
+  }));
+  $('formNuevo').addEventListener('submit', async e => {
+    e.preventDefault();
+    const nombre = $('nombreNuevo').value.trim();
+    const creado = await cambiarLista(() => exigir(db.from(tablaActiva).insert({ nombre: validarNombre(nombre) })));
+    if (creado) $('nombreNuevo').value = '';
+  });
+  $('cerrarListas').addEventListener('click', () => $('dialogoListas').close());
   $('completar').addEventListener('click', completarCaratulas);
   $('buscarCaratula').addEventListener('click', buscarCaratula);
   addEventListener('scroll', ocultarVista, { passive: true });
